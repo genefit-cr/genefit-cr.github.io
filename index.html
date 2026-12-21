@@ -423,6 +423,7 @@ function init(){
   if(!window.firebase||!FIREBASE_CONFIG||!FIREBASE_CONFIG.apiKey){S.sinConfig=true;S.listo=true;render();return}
   firebase.initializeApp(FIREBASE_CONFIG);
   S.auth=firebase.auth();S.db=firebase.firestore();
+  revisarEnlaceClave();
   try{S.db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
   S.auth.onAuthStateChanged(u=>{
     cortar('comun');cortar('modo');cortar('det');cortar('chat');cortar('retos');cortar('ranking');
@@ -500,6 +501,7 @@ function render(){
   let html,nav=true,top=true;
   if(!S.listo){html='<div class="cargando">Cargando Genefit…</div>';nav=false}
   else if(S.sinConfig){html=vSinConfig();nav=false}
+  else if(S.reset){html=vReset();nav=false;top=false}
   else if(!S.me){html=vLogin();nav=false;top=false}
   else if(bloqueadoHuella()){html=vHuella();nav=false;top=false}
   else if(S.sinCoach&&S.modo!=='coach'&&!ls.get('gf-soycliente',false)){html=vConfigCoach();nav=false}
@@ -547,6 +549,44 @@ let confirmSalir=false;
 /* WhatsApp de Génesis (Costa Rica +506) */
 const WHATSAPP='50660252568';
 const enlaceWA=t=>`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(t)}`;
+/* Enlace del correo «Olvidé mi clave»: la clave nueva se crea aquí mismo, sin salir de Genefit */
+function revisarEnlaceClave(){
+  let q;try{q=new URLSearchParams(location.search)}catch(e){return}
+  if(q.get('mode')!=='resetPassword'||!q.get('oobCode'))return;
+  S.reset={code:q.get('oobCode'),estado:'cargando'};
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  S.auth.verifyPasswordResetCode(S.reset.code)
+    .then(m=>{if(S.reset){S.reset.email=m;S.reset.estado='form'}})
+    .catch(()=>{if(S.reset)S.reset.estado='malo'})
+    .finally(render)}
+function vReset(){const R=S.reset,marca=`<span class="marca"><i><svg viewBox="0 0 24 24" fill="none" stroke="#0E0F12" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg></i>GENEFIT</span>`;
+  if(R.estado==='cargando')return `<div class="stack auth" style="padding-top:36px">${marca}<div class="cargando">Revisando tu enlace…</div></div>`;
+  if(R.estado==='malo')return `<div class="stack auth" style="padding-top:36px">${marca}
+   <h1 style="font-size:40px;line-height:1">Este enlace ya no sirve</h1>
+   <p class="small" style="font-size:16px">Ya se usó o venció. Pide uno nuevo y abre el <b style="color:var(--fg)">último</b> correo que te llegue.</p>
+   <button class="btn primary go" onclick="S.reset=null;S.authModo='olvido';render()">Pedir otro enlace</button>
+   <button class="btn ghost block" onclick="S.reset=null;S.authModo='entrar';render()">Volver a entrar</button></div>`;
+  return `<form class="stack auth" style="padding-top:36px" onsubmit="guardarClaveNueva(event)">${marca}
+   <h1 style="font-size:44px;line-height:.98">Crea tu<br>clave nueva</h1>
+   <p class="small" style="font-size:16px">Para <b style="color:var(--fg)">${esc(R.email||'')}</b></p>
+   <input type="email" autocomplete="username" value="${esc(R.email||'')}" hidden>
+   <div class="field"><label class="lbl" for="rclave">Clave nueva</label><input class="input" id="rclave" type="password" required minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
+   <div class="field"><label class="lbl" for="rclave2">Repite la clave</label><input class="input" id="rclave2" type="password" required minlength="8" autocomplete="new-password" placeholder="La misma otra vez"></div>
+   <label class="row small" style="gap:8px"><input type="checkbox" onchange="['rclave','rclave2'].forEach(i=>$('#'+i).type=this.checked?'text':'password')"> Mostrar clave</label>
+   <div class="err" id="rerr" role="alert"></div>
+   <button class="btn primary go" id="rbtn">Guardar y entrar</button></form>`}
+async function guardarClaveNueva(ev){ev.preventDefault();const R=S.reset,c=$('#rclave').value,c2=$('#rclave2').value,b=$('#rbtn'),er=$('#rerr');er.textContent='';
+  if(c.length<8||/^(\d+|(.)\2+)$/.test(c)){er.textContent='Usa al menos 8 caracteres, que no sean solo números ni una letra repetida.';return}
+  if(c!==c2){er.textContent='Las dos claves no son iguales.';return}
+  b.disabled=true;b.textContent='Guardando…';
+  try{await S.auth.confirmPasswordReset(R.code,c)}
+  catch(e){b.disabled=false;b.textContent='Guardar y entrar';
+    if(e.code==='auth/weak-password'){er.textContent='Esa clave es muy fácil. Prueba con otra más larga.';return}
+    if(e.code==='auth/network-request-failed'){er.textContent='Sin conexión. Revisa tu internet e inténtalo de nuevo.';return}
+    R.estado='malo';render();return}
+  const m=R.email;S.reset=null;
+  try{await S.auth.signInWithEmailAndPassword(m,c);toast('¡Listo! Tu clave nueva quedó guardada')}
+  catch(e){S.authModo='entrar';render();toast('Clave guardada. Entra con tu correo y la clave nueva.')}}
 function vEnviado(){const m=S.correoEnviado||'';
   return `<div class="stack auth" style="padding-top:36px">
    <span class="marca"><i><svg viewBox="0 0 24 24" fill="none" stroke="#0E0F12" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg></i>GENEFIT</span>
