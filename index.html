@@ -1063,7 +1063,8 @@ function progCuerpo(){
   if(!F.find(f=>f.id===S.cmpA))S.cmpA=F[0]?.id||null;if(!F.find(f=>f.id===S.cmpB))S.cmpB=F.length>1?F.at(-1).id:null;
   h+=`<section class="card"><div class="row between"><b>Antes y después</b><span class="small">${S.perfil?.compartir?'Compartidas con Génesis':'Solo tú las ves'}</span></div>
    <div class="chips" role="group" aria-label="Pose">${['Frente','Lado','Espalda'].map(p=>`<button class="chip" aria-pressed="${p===S.pose}" onclick="S.pose='${p}';render()">${p}</button>`).join('')}</div>
-   <label class="btn primary block" for="foto-in">${IC.cam} Agregar foto de ${S.pose.toLowerCase()}</label><input id="foto-in" type="file" accept="image/*" hidden onchange="subirFoto(this)">
+   <div class="grid2"><label class="btn primary" for="foto-cam">${IC.cam} Tomar foto</label><label class="btn ghost" for="foto-in">Elegir de la galería</label></div><span class="tiny">Foto de ${S.pose.toLowerCase()}</span>
+   <input id="foto-cam" type="file" accept="image/*" capture="environment" hidden onchange="subirFoto(this)"><input id="foto-in" type="file" accept="image/*" hidden onchange="subirFoto(this)">
    `;
   if(F.length>1){const A=F.find(f=>f.id===S.cmpA),B=F.find(f=>f.id===S.cmpB);
     h+=`<div class="compare"><img src="${esc(B.img)}" alt="Después"><img id="cmpTop" src="${esc(A.img)}" alt="Antes" style="clip-path:inset(0 ${100-S.cmpPos}% 0 0)"><div class="bar" id="cmpBar" style="left:${S.cmpPos}%"></div>
