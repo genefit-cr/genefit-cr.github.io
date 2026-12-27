@@ -3,7 +3,7 @@
      si no hay señal, se usa la copia guardada.
    - Librerías, letras y fotos de ejercicios se guardan la primera vez.
    - Los datos de Firebase NO pasan por aquí: Firebase tiene su propio modo sin señal. */
-const VERSION = 'gf-v9';
+const VERSION = 'gf-v10';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/genesis-retrato.jpg', './icons/genesis-afiche.jpg',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',
@@ -38,6 +38,8 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match('./index.html', { ignoreSearch: true })));
     return;
   }
+  // Videos 3D: directo a la red. El navegador los pide por partes y esas partes no se pueden guardar.
+  if (url.origin === location.origin && url.pathname.endsWith('.mp4')) return;
   // Archivos propios (íconos, manifiesto, pasos.json): copia y se actualiza por detrás.
   if (url.origin === location.origin) {
     e.respondWith(caches.match(r).then(hit => {
