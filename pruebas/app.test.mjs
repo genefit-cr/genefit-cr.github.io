@@ -204,6 +204,8 @@ try {
   await K.waitForFunction(() => !S.ses && S.hist.length === 3, null, { timeout: 15000 });
   await K.evaluate(() => { cerrarHoja(); S.tab = 'progreso'; S.progTab = 'historial'; render(); });
   await K.locator('details.hrow summary').first().click();
+  await K.evaluate(() => render());
+  if (await K.locator('details.hrow[open]').count() !== 1) problemas.push('Al redibujar la pantalla se cerró el entreno abierto del historial');
   await K.locator('details.hrow[open]').getByRole('button', { name: 'Borrar' }).click();
   await K.locator('details.hrow[open]').getByRole('button', { name: 'Toca otra vez para borrar' }).click();
   await K.waitForFunction(() => S.hist.length === 2, null, { timeout: 15000 });
