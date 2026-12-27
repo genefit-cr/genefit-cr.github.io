@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E0F12">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://genefit-1a52a.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>Genefit · Ganancias</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Una columna, pensada para el celular: resumen del mes arriba, tablas debajo. Los datos salen de Firestore; las reglas deciden quién los ve. */
+:root{--bg:#0E0F12;--card:#17191E;--raise:#1F2229;--line:#2A2E36;--fg:#F2F3F0;--muted:#A7ADB6;--accent:#D4FF3A;--ink:#0E0F12;--warn:#FFB066;--danger:#FF6B5E;
+  --display:"Archivo","Arial Narrow",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 "Inter",system-ui,sans-serif;padding:calc(18px + env(safe-area-inset-top,0px)) 16px 48px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#app{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2{font-family:var(--display);font-weight:900;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:30px}h2{font-size:21px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.small{font-size:14px;color:var(--muted)}
+.card{background:var(--card);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--card);border-radius:16px;padding:12px 14px;min-width:0}
+.tile b{display:block;font-family:var(--display);font-weight:900;font-size:clamp(20px,6.4vw,28px);font-variant-numeric:tabular-nums}
+.tile.g b{color:var(--accent)}.neg,.tile b.neg{color:var(--danger)}
+.btn{border:1px solid var(--line);background:transparent;border-radius:12px;min-height:44px;padding:0 14px;font-weight:700}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+.btn:disabled{opacity:.4}
+.mini{border:0;background:none;color:var(--muted);font-size:13px;font-weight:600;padding:8px 0;min-height:36px;text-decoration:underline}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:12px;color:var(--muted);text-align:left;font-weight:600;padding:0 0 6px}
+td{border-top:1px solid var(--line);padding:9px 0;vertical-align:top}
+th+th,td+td{padding-left:10px}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td b{overflow-wrap:anywhere}
+td.f{white-space:nowrap}
+.caja table{font-size:13px}.caja th+th,.caja td+td{padding-left:6px}
+tfoot td{font-weight:700}
+.caja{overflow-x:auto}
+.seg{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.pill{border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;background:var(--raise);color:var(--muted);white-space:nowrap}
+.pill.ok{background:#24320C;color:var(--accent)}.pill.al{background:#3A2410;color:var(--warn)}.pill.mal{background:#3A1512;color:var(--danger)}
+.in{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:16px;min-width:0}
+label{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:5px;min-width:0}
+label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--fg);min-height:40px}
+label.ck input{width:21px;height:21px;accent-color:var(--accent)}
+form{display:flex;flex-direction:column;gap:10px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#aviso{position:fixed;left:16px;right:16px;bottom:20px;margin:auto;max-width:420px;background:var(--fg);color:var(--ink);border-radius:12px;padding:12px 16px;font-weight:600;text-align:center}
+</style>
+</head>
+<body>
+<main id="app"><p class="small">Cargando…</p></main>
+<div id="aviso" role="status" hidden></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+'use strict';
+const FIREBASE_CONFIG={"apiKey":"AIzaSyDWJ3fvF5XiN6RBbBSUusH6yYvrgO6O9zE","authDomain":"genefit-1a52a.firebaseapp.com","projectId":"genefit-1a52a","storageBucket":"genefit-1a52a.firebasestorage.app","messagingSenderId":"512865744798","appId":"1:512865744798:web:57bd5252187779c593488f"};
+const $=q=>document.querySelector(q);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const colones=n=>(n<0?'−':'')+'₡'+Math.abs(Math.round(+n||0)).toLocaleString('es-CR');
+const DIA=86400000,TIPO={rut:'Solo rutinas',eva:'Rutinas y evaluación'};
+const MEDIO={sinpe:'SINPE Móvil',efectivo:'Efectivo',transf:'Transferencia',genesis:'Pagado fuera de la app'};
+const S={auth:null,db:null,me:null,estado:'carga',pagos:[],mios:[],mes:mesDe(Date.now())};
+let subs=[];
+
+/* ---------- Fechas ---------- */
+function mesDe(t){const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+function otroMes(m,n){const [a,b]=m.split('-').map(Number);return mesDe(new Date(a,b-1+n,1).getTime())}
+function finMes(m){const [a,b]=m.split('-').map(Number);return new Date(a,b,1).getTime()-1}
+function nomMes(m,corto){const [a,b]=m.split('-').map(Number);const t=new Date(a,b-1,1).toLocaleDateString('es-CR',corto?{month:'short',year:'2-digit'}:{month:'long',year:'numeric'});return t[0].toUpperCase()+t.slice(1)}
+const dia=t=>new Date(t).toLocaleDateString('es-CR',{day:'numeric',month:'short'});
+const isoDia=t=>mesDe(t)+'-'+String(new Date(t).getDate()).padStart(2,'0');
+function leerDia(v){const [a,b,c]=v.split('-').map(Number);return new Date(a,b-1,c,12).getTime()}
+// Igual que en la app: un plan suma 1 mes desde el pago, o desde el vencimiento si seguía vigente.
+function unMes(t){const d=new Date(t),x=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);d.setDate(Math.min(x,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));d.setHours(23,59,59,999);return d.getTime()}
+
+/* ---------- Cuentas ---------- */
+function ingresos(){const no=new Set(S.mios.filter(x=>x.k==='omit').map(x=>x.pid));
+  return [...S.pagos.filter(p=>p.estado==='ok').map(p=>({id:p.id,quien:p.alias||'Cliente',per:p.cid,t:p.t,monto:p.monto,plan:TIPO[p.tipo]?p.tipo:'',que:TIPO[p.tipo]||`${p.c} sesi${p.c===1?'ón':'ones'}`,medio:MEDIO[p.medio]||'',no:no.has(p.id)})),
+    ...S.mios.filter(x=>x.k==='ingreso').map(x=>({id:x.id,quien:x.quien,per:'m:'+x.quien.trim().toLowerCase(),t:x.t,monto:x.monto,plan:'',que:x.nota||'Depósito',medio:'Anotado por vos',mio:true}))].sort((a,b)=>b.t-a.t)}
+const gastos=()=>S.mios.filter(x=>x.k==='gasto').sort((a,b)=>b.t-a.t);
+const suma=l=>l.reduce((s,x)=>s+(+x.monto||0),0);
+function cuentas(m,I,G){const i=suma(I.filter(x=>!x.no&&mesDe(x.t)===m)),g=suma(G.filter(x=>mesDe(x.t)===m));return{i,g,n:i-g,mar:i?Math.round((i-g)/i*100):null}}
+function seguimiento(m,I){const ref=Math.min(Date.now(),finMes(m)),P=new Map();
+  for(const x of [...I].reverse()){if(x.no||x.t>finMes(m))continue;const p=P.get(x.per)||{per:x.per,hasta:0,mes:0};p.quien=x.quien;p.ult=x.t;if(mesDe(x.t)===m)p.mes+=x.monto;if(x.plan)p.hasta=unMes(Math.max(x.t,p.hasta));P.set(x.per,p)}
+  return [...P.values()].map(p=>{const d=Math.ceil((p.hasta-ref)/DIA);let e;
+    if(p.hasta)e=p.hasta<ref?{o:0,c:'mal',t:'Plan vencido el '+dia(p.hasta)}:d<=5?{o:1,c:'al',t:'Vence el '+dia(p.hasta)}:{o:3,c:'ok',t:'Al día hasta el '+dia(p.hasta)};
+    else e=p.mes?{o:3,c:'ok',t:'Pagó este mes'}:{o:2,c:'',t:'Sin pago este mes'};
+    return{...p,e}}).sort((a,b)=>a.e.o-b.e.o||a.quien.localeCompare(b.quien,'es'))}
+
+/* ---------- Pantallas ---------- */
+function pintar(){const v={carga:()=>'<p class="small">Cargando…</p>',entrar:vEntrar,ajeno:vAjeno,error:vError,listo:vTabla}[S.estado]();$('#app').innerHTML=v}
+function programar(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#app').contains(a)){S.pend=true;return}pintar()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(S.pend&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&![...document.querySelectorAll('form .in')].some(i=>i.value&&i.value!==i.defaultValue)){S.pend=false;pintar()}},250));
+function vEntrar(){return `<h1>Ganancias de Genefit</h1><p class="small">Página privada. Entrá con la cuenta que administra Genefit.</p>
+  <form class="card" data-f="entrar"><label>Correo<input class="in" name="correo" type="email" autocomplete="email" required></label>
+  <label>Clave<input class="in" name="clave" type="password" autocomplete="current-password" required></label>
+  <button class="btn p">Entrar</button></form>`}
+function vAjeno(){return `<h1>Esta página es privada</h1><section class="card"><span>Solo la puede ver la persona que administra Genefit.</span>
+  <button class="btn" data-a="salir">Salir</button></section>`}
+function vError(){return `<h1>No se pudieron cargar tus datos</h1><section class="card"><span>Revisá tu conexión e intentá de nuevo.</span><button class="btn p" data-a="recargar">Intentar de nuevo</button><button class="btn" data-a="salir">Salir</button></section>`}
+function vTabla(){const m=S.mes,I=ingresos(),G=gastos(),k=cuentas(m,I,G),ant=cuentas(otroMes(m,-1),I,G),D=I.filter(x=>mesDe(x.t)===m),Gm=G.filter(x=>mesDe(x.t)===m),Sg=seguimiento(m,I);
+  const rev=new Map(S.mios.filter(x=>x.k==='rev'&&x.mes===m).map(x=>[x.per,x])),hoy=mesDe(Date.now()),def=m===hoy?isoDia(Date.now()):m+'-01',dif=k.n-ant.n;
+  const notaMes=S.mios.find(x=>x.id==='mes_'+m)?.nota||'',listos=Sg.filter(p=>rev.get(p.per)?.ok).length;
+  let h=`<div class="row between"><h1>Ganancias</h1><a class="btn" href="./" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--fg)">Volver a Genefit</a></div>
+  <div class="row between"><button class="btn" data-a="mes" data-n="-1" aria-label="Mes anterior">‹</button><h2>${nomMes(m)}</h2><button class="btn" data-a="mes" data-n="1" aria-label="Mes siguiente" ${m>=hoy?'disabled':''}>›</button></div>
+  <div class="tiles"><div class="tile"><span class="small">Depositado</span><b>${colones(k.i)}</b></div><div class="tile"><span class="small">Gastos</span><b>${colones(k.g)}</b></div>
+   <div class="tile g"><span class="small">Ganancia</span><b class="${k.n<0?'neg':''}">${colones(k.n)}</b></div><div class="tile"><span class="small">Margen</span><b class="${k.mar<0?'neg':''}">${k.mar==null?'—':k.mar+' %'}</b></div></div>
+  <span class="small">${ant.i||ant.g?`${dif===0?'Igual que':colones(Math.abs(dif))+(dif>0?' más que':' menos que')} en ${nomMes(otroMes(m,-1)).toLowerCase()}.`:'El mes anterior no tiene movimientos.'}</span>`;
+  h+=`<section class="card"><h2>Quién depositó</h2>${D.length?`<table><thead><tr><th>Cliente</th><th>Fecha</th><th class="n">Monto</th></tr></thead><tbody>${D.map(x=>`<tr><td><b>${esc(x.quien)}</b><br><span class="small">${esc(x.que)}${x.medio?' · '+x.medio:''}</span><br>${x.mio?`<button class="mini" data-a="borrar" data-id="${esc(x.id)}">Borrar</button>`:`<button class="mini" data-a="${x.no?'contar':'omitir'}" data-id="${esc(x.id)}">${x.no?'Volver a contar':'No contar'}</button>`}</td><td class="f">${dia(x.t)}</td><td class="n" ${x.no?'style="text-decoration:line-through;color:var(--muted)"':''}>${colones(x.monto)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">Total</td><td class="n">${colones(k.i)}</td></tr></tfoot></table>`:'<span class="small">Nadie ha depositado este mes. Los pagos aparecen solos cuando los confirmás en Genefit.</span>'}
+   <details><summary class="small">Anotar un depósito a mano</summary><form data-f="ingreso" style="padding-top:10px"><label>Quién depositó<input class="in" name="quien" maxlength="40" required></label><div class="dos"><label>Monto (₡)<input class="in" name="monto" type="number" inputmode="numeric" min="1" max="100000000" required></label><label>Fecha<input class="in" name="fecha" type="date" value="${def}" max="${isoDia(Date.now())}" required></label></div><label>Detalle (opcional)<input class="in" name="nota" maxlength="80"></label><button class="btn p">Guardar depósito</button></form></details></section>`;
+  h+=`<section class="card"><h2>Gastos</h2>${Gm.length?`<table><thead><tr><th>Gasto</th><th>Fecha</th><th class="n">Monto</th></tr></thead><tbody>${Gm.map(x=>`<tr><td><b>${esc(x.nota)}</b><br><button class="mini" data-a="borrar" data-id="${esc(x.id)}">Borrar</button></td><td class="f">${dia(x.t)}</td><td class="n">${colones(x.monto)}</td></tr>`).join('')}</tbody></table>`:'<span class="small">Sin gastos este mes. Sin gastos anotados, el margen sale en 100 %.</span>'}
+   <details><summary class="small">Anotar un gasto</summary><form data-f="gasto" style="padding-top:10px"><label>En qué<input class="in" name="nota" maxlength="80" placeholder="Alquiler, equipo, transporte" required></label><div class="dos"><label>Monto (₡)<input class="in" name="monto" type="number" inputmode="numeric" min="1" max="100000000" required></label><label>Fecha<input class="in" name="fecha" type="date" value="${def}" max="${isoDia(Date.now())}" required></label></div><button class="btn p">Guardar gasto</button></form></details></section>`;
+  h+=`<section class="card"><div class="row between"><h2>Seguimiento del mes</h2>${Sg.length?`<span class="small">${listos} de ${Sg.length} revisados</span>`:''}</div>${Sg.length?Sg.map(p=>{const r=rev.get(p.per)||{};return `<div class="seg"><div class="row between"><b>${esc(p.quien)}</b><span class="pill ${p.e.c}">${p.e.t}</span></div><span class="small">${p.mes?'Pagó '+colones(p.mes)+' este mes':'Último pago: '+dia(p.ult)}</span>
+   <label class="ck"><input type="checkbox" data-a="rev" data-per="${esc(p.per)}" ${r.ok?'checked':''}>Revisado</label><input class="in" data-a="nota" data-per="${esc(p.per)}" maxlength="200" aria-label="Nota de ${esc(p.quien)}" placeholder="Nota de seguimiento" value="${esc(r.nota||'')}"></div>`}).join(''):'<span class="small">Aquí aparece cada cliente que haya pagado, con su vencimiento, para que lo revisés mes a mes.</span>'}
+   <label>Nota general del mes<textarea class="in" rows="2" maxlength="500" data-a="notames">${esc(notaMes)}</textarea></label></section>`;
+  h+=`<section class="card"><h2>Últimos 6 meses</h2><div class="caja"><table><thead><tr><th>Mes</th><th class="n">Depositado</th><th class="n">Gastos</th><th class="n">Ganancia</th><th class="n">Margen</th></tr></thead><tbody>${[0,1,2,3,4,5].map(n=>{const x=otroMes(m,-n),c=cuentas(x,I,G);return `<tr><td class="f">${nomMes(x,true)}</td><td class="n">${colones(c.i)}</td><td class="n">${colones(c.g)}</td><td class="n ${c.n<0?'neg':''}">${colones(c.n)}</td><td class="n">${c.mar==null?'—':c.mar+' %'}</td></tr>`}).join('')}</tbody></table></div></section>`;
+  return h}
+
+/* ---------- Acciones ---------- */
+function aviso(t){const a=$('#aviso');a.textContent=t;a.hidden=false;clearTimeout(a._t);a._t=setTimeout(()=>a.hidden=true,2800)}
+const mio=id=>S.db.doc(`privado/${S.me}/ganancias/${id}`);
+async function guardar(fn,ok){try{await fn();if(ok)aviso(ok);return true}catch(e){console.warn(e);aviso('No se pudo guardar. Intentá de nuevo.');return false}}
+const revisar=(per,d)=>guardar(()=>mio('rev_'+S.mes+'_'+encodeURIComponent(per)).set({k:'rev',mes:S.mes,per,...d},{merge:true}),'Guardado');
+document.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+  if(a==='salir')S.auth.signOut();
+  else if(a==='recargar')location.reload();
+  else if(a==='mes'){S.mes=otroMes(S.mes,+b.dataset.n);pintar()}
+  else if(a==='omitir')guardar(()=>mio('omit_'+id).set({k:'omit',pid:id}),'Ese pago ya no se cuenta');
+  else if(a==='contar')guardar(()=>mio('omit_'+id).delete(),'Ese pago se cuenta otra vez');
+  else if(a==='borrar'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Tocá otra vez para borrar';return}guardar(()=>mio(id).delete(),'Borrado')}});
+document.addEventListener('change',e=>{const x=e.target,a=x.dataset?.a;
+  if(a==='rev')revisar(x.dataset.per,{ok:x.checked});
+  else if(a==='nota')revisar(x.dataset.per,{nota:x.value.trim()});
+  else if(a==='notames')guardar(()=>mio('mes_'+S.mes).set({k:'mes',mes:S.mes,nota:x.value.trim()}),'Guardado')});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),b=f.querySelector('.btn.p');b.disabled=true;
+  if(f.dataset.f==='entrar'){try{await S.auth.signInWithEmailAndPassword(d.correo.trim(),d.clave)}
+    catch(x){aviso(x?.code==='auth/network-request-failed'?'No hay conexión.':'Correo o clave incorrectos.');b.disabled=false}return}
+  const k=f.dataset.f,x={k,t:leerDia(d.fecha),monto:Math.round(+d.monto),nota:(d.nota||'').trim()};if(k==='ingreso')x.quien=d.quien.trim();
+  if(k==='ingreso'?!x.quien:!x.nota){aviso('Falta completar un dato');b.disabled=false;return}
+  if(await guardar(()=>mio('x'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)).set(x),k==='gasto'?'Gasto guardado':'Depósito guardado')){f.reset();S.mes=mesDe(x.t);document.activeElement?.blur();pintar()}else b.disabled=false});
+
+/* ---------- Arranque ---------- */
+function init(){
+  firebase.initializeApp(FIREBASE_CONFIG);
+  S.auth=firebase.auth();S.db=firebase.firestore();
+  S.auth.onAuthStateChanged(async u=>{subs.forEach(f=>f());subs=[];S.pagos=[];S.mios=[];S.pend=false;
+    if(!u){S.me=null;S.estado='entrar';return pintar()}
+    S.me=u.uid;S.estado='carga';pintar();
+    let c;try{c=await S.db.doc('config/coach').get({source:'server'})}catch(e){if(S.me!==u.uid)return;S.estado='error';return pintar()}
+    if(S.me!==u.uid)return;if(c.data()?.uid!==u.uid){S.estado='ajeno';return pintar()}
+    let falta=2;const oir=(ref,cb)=>{let ya=false;subs.push(ref.onSnapshot(s=>{cb(s.docs.map(d=>({...d.data(),id:d.id})));if(!ya){ya=true;falta--}if(!falta){S.estado='listo';programar()}},e=>{console.warn(e);S.estado='error';pintar()}))};
+    oir(S.db.collection(`privado/${S.me}/pagos`),l=>S.pagos=l);oir(S.db.collection(`privado/${S.me}/ganancias`),l=>S.mios=l)})}
+init();
+</script>
+</body>
+</html>
