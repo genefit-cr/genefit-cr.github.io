@@ -7,12 +7,13 @@ const OUT = new URL('./capturas', import.meta.url).pathname; mkdirSync(OUT, { re
 const BASE = 'http://127.0.0.1:8080/emulator/v1/projects/genefit-1a52a/databases/(default)/documents';
 await fetch(BASE, { method: 'DELETE' });
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
-const errores = [], ntfy = []; let sinRed = false;
+const errores = [], ntfy = [], wa = []; let sinRed = false;
 async function abrir() {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
   await ctx.route(u => !/^http:\/\/(127\.0\.0\.1|localhost):/.test(u.href), r => {
     const u = r.request().url();
     if (u.startsWith('https://ntfy.sh/')) { if (sinRed) return r.abort(); ntfy.push(JSON.parse(r.request().postData())); return r.fulfill({ status: 200, body: '{}' }); }
+    if (u.startsWith('https://script.google.com/')) { wa.push(JSON.parse(r.request().postData())); return r.fulfill({ status: 200, body: 'ok' }); }
     return u.startsWith('https://www.gstatic.com/firebasejs/') ? r.fulfill({ path: NM + u.split('/').pop(), contentType: 'text/javascript' }) : r.abort();
   });
   const p = await ctx.newPage(); p.setDefaultTimeout(15000);
@@ -49,6 +50,13 @@ try {
   sinRed = false; await K.evaluate(() => dispatchEvent(new Event('online'))); await cuantos('terminó su entreno', 2);
   assert.equal(await K.evaluate(() => ls.get('gf-avisos', []).length), 0);
   assert.ok(!ntfy.some(m => /Ana|Curl/.test(JSON.stringify(m))), 'ntfy no lleva nombres ni datos');
+  // WhatsApp: registro y dos entrenos; el ingreso no se repite recién registrado, sí al volver otro día
+  const tipos = () => wa.map(m => m.tipo).join();
+  assert.equal(tipos(), 'registro,entreno,entreno');
+  assert.ok(wa.every(m => m.sesion.split('.').length === 3));
+  await K.evaluate(async () => { await S.db.doc(BASE()).update({ alta: Date.now() - 864e5 }); ls.set('gf-ingreso-' + S.me, 0); });
+  await K.reload(); await K.waitForFunction(() => S.perfil); await K.waitForTimeout(800); assert.equal(tipos(), 'registro,entreno,entreno,ingreso');
+  await K.reload(); await K.waitForFunction(() => S.perfil); await K.waitForTimeout(800); assert.equal(tipos(), 'registro,entreno,entreno,ingreso', 'no se repite antes de 4 horas');
   assert.deepEqual(errores, []);
   console.log('avisos: TODO BIEN');
 } catch (e) { console.error('avisos: FALLÓ', e, errores); process.exitCode = 1; }

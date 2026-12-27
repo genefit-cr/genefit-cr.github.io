@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0E0F12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.jsdelivr.net; connect-src 'self' https://ntfy.sh https://*.googleapis.com https://raw.githubusercontent.com https://cdn.jsdelivr.net https://www.gstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; frame-src https://genefit-1a52a.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.jsdelivr.net; connect-src 'self' https://ntfy.sh https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://raw.githubusercontent.com https://cdn.jsdelivr.net https://www.gstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; frame-src https://genefit-1a52a.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <title>Genefit</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -446,7 +446,7 @@ async function serCoach(){const nombre=($('#cnom')?.value||S.meName||'').trim().
 function suscribirCliente(){
   S.perfil=undefined;S.acceso=S.esOwner?null:undefined;
   if(!S.esOwner)sub('modo',S.db.doc('acceso/'+S.me),s=>{S.acceso=s.exists?s.data():null;crearSiFalta()},()=>{S.acceso=null;crearSiFalta()});
-  sub('modo',S.db.doc(BASE()),s=>{S.perfil=s.exists?{id:s.id,...s.data()}:null;crearSiFalta()});
+  sub('modo',S.db.doc(BASE()),s=>{S.perfil=s.exists?{id:s.id,...s.data()}:null;crearSiFalta();avisarIngreso()});
   sub('modo',S.db.collection(BASE()+'/historial').orderBy('fecha','desc').limit(150),s=>S.hist=docs(s));
   sub('modo',S.db.collection(BASE()+'/records'),s=>S.recs=docs(s));
   sub('modo',S.db.collection(BASE()+'/asignadas'),s=>S.asig=docs(s).sort((a,b)=>(a.fecha||0)-(b.fecha||0)));
@@ -1325,11 +1325,21 @@ function enviarNtfy(tema,mensaje,icono='tada'){if(!tema)return;
   // Si no hay señal, el aviso queda guardado y sale cuando vuelva.
   const guardar=()=>ls.set('gf-avisos',[...ls.get('gf-avisos',[]),[tema,mensaje,icono]].slice(-5));
   try{fetch('https://ntfy.sh/',{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({topic:tema,title:'Genefit',message:mensaje,tags:[icono],click:APP_URL})}).catch(guardar)}catch(e){guardar()}}
+/* Por WhatsApp: el envío lo hace avisos-whatsapp/Codigo.gs. Mientras AVISOS_WA esté vacío, no se manda nada.
+   No es secreto: ese programa solo escribe a la coach y comprueba la sesión de quien avisa. */
+const AVISOS_WA='';
+async function avisarWa(tipo){if(!AVISOS_WA||S.esOwner||!S.auth?.currentUser)return;
+  try{const sesion=await S.auth.currentUser.getIdToken();await fetch(AVISOS_WA,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({tipo,sesion})})}catch(e){console.warn('wa',e)}}
+/* Ingreso: al abrir Genefit o volver a ella, como mucho una vez cada 4 horas por cliente. */
+function avisarIngreso(){if(!AVISOS_WA||S.esOwner||S.modo!=='cliente'||!S.perfil||!S.me)return;
+  const k='gf-ingreso-'+S.me;if(Date.now()-ls.get(k,0)<4*3600000)return;ls.set(k,Date.now());
+  if(Date.now()-(S.perfil.alta||0)>10*60000)avisarWa('ingreso')}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')avisarIngreso()});
 function reenviarAvisos(){const P=ls.get('gf-avisos',[]);if(!P.length||navigator.onLine===false)return;ls.set('gf-avisos',[]);P.forEach(a=>enviarNtfy(...a))}
 addEventListener('online',reenviarAvisos);addEventListener('load',reenviarAvisos);
 function probarNtfy(){enviarNtfy(S.coachCfg?.ntfy,'Prueba: así te van a llegar los avisos de registros y entrenos.');toast('Prueba enviada. Revisa la app ntfy.')}
-function avisarRegistro(){if(!S.esOwner)enviarNtfy(S.coachCfg?.ntfy,'Se registró un cliente nuevo. Ábrelo en Genefit para verlo.')}
-function avisarEntreno(){if(!S.esOwner)enviarNtfy(S.coachCfg?.ntfy,'Un cliente terminó su entreno. Es el primero de tu lista en Genefit.','muscle')}
+function avisarRegistro(){if(!S.esOwner)enviarNtfy(S.coachCfg?.ntfy,'Se registró un cliente nuevo. Ábrelo en Genefit para verlo.');avisarWa('registro')}
+function avisarEntreno(){if(!S.esOwner)enviarNtfy(S.coachCfg?.ntfy,'Un cliente terminó su entreno. Es el primero de tu lista en Genefit.','muscle');avisarWa('entreno')}
 
 /* ================= Entrar con huella o cara (WebAuthn) ================= */
 /* La huella nunca sale del teléfono: el sistema solo confirma que es la misma persona.
