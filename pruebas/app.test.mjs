@@ -64,11 +64,18 @@ try {
   // 2. Cliente
   const K = await nueva('cliente');
   await crearCuenta(K, 'Ana Pérez', 'ana@genefit.test', 'Mujer');
+  // Sin plan no se entrena: Génesis la autoriza y ella llena su ficha
+  await ver(C, 'Nuevo cliente: Ana Pérez');
+  await ver(K, 'Elige tu plan');
+  await C.waitForFunction(() => S.clientes.some(c => c.alias === 'Ana Pérez'));
+  await C.evaluate(() => autorizar(S.clientes.find(c => c.alias === 'Ana Pérez').id, true));
+  await K.fill('#f-edad', '30');
+  for (const [f, v] of [['tiempo', '1 a 3 años'], ['nivel', 'Intermedio'], ['exp', 'Pesas o gimnasio'], ['pat', 'Ninguna'], ['les', 'Ninguna']]) await K.locator(`[data-f="${f}"][data-v="${v}"]`).click();
+  await K.check('#f-acepto'); await K.click('#f-btn');
   await ver(K, 'Hola, Ana');
   await ver(K, 'Soy Génesis, tu entrenadora. Bienvenida');
   await foto(K, 'saludo');
   await K.getByRole('button', { name: '¡Vamos!' }).click();
-  await ver(C, 'Nuevo cliente: Ana Pérez');
   await K.waitForTimeout(500);
   const aviso = ntfy.find(b => /cliente nuevo/.test(b));
   if (!aviso) problemas.push('No llegó el aviso de cliente nuevo a ntfy');
@@ -267,7 +274,7 @@ try {
   await foto(K, 'dolor-mapa');
   await K.getByRole('button', { name: 'Guardar' }).click();
   await ver(K, 'hombros (moderado)');
-  await ver(K, 'cargan zonas donde te duele');
+  await ver(K, 'cargan zonas que debes cuidar');
   await K.evaluate(() => iniciar('asig', S.asig[0].id));
   await ver(K, 'donde te duele.');
   await foto(K, 'dolor-sesion');
@@ -303,7 +310,7 @@ try {
   await C.fill('#sp-tel', '8888-1234'); await C.fill('#sp-tit', 'Gene Fit');
   await C.getByRole('button', { name: 'Guardar datos de cobro' }).click();
   await ver(C, 'Datos de cobro guardados');
-  await K.evaluate(() => irA('hoy'));
+  await K.evaluate(() => irA('coach')); // autorizada y sin sesiones: la compra está en Coach
   await ver(K, 'Tus sesiones con Génesis');
   await K.getByRole('button', { name: 'Comprar sesiones' }).click();
   await K.fill('#cp-c', '25'); await K.locator('#cp-c').blur(); await K.waitForTimeout(100);
@@ -401,7 +408,7 @@ try {
   await ver(C, 'Eliminados');
   await C.getByRole('button', { name: 'Reactivar' }).click();
   await C.waitForFunction(() => { const a = accesoDe(window.__ana); return a && !a.bloqueado; }, null, { timeout: 15000 });
-  await ver(K, 'Hola, Ana');
+  await ver(K, 'Cuéntale a Génesis'); // vuelve sin datos: llena su ficha otra vez
   await C.evaluate(() => { S.filtro = 'todos'; irA('clientes'); });
   await ver(C, 'Ana Pérez');
 
