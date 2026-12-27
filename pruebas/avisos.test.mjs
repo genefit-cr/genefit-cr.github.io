@@ -26,7 +26,7 @@ try {
   const C = await abrir();
   await C.evaluate(async () => { const r = await S.auth.createUserWithEmailAndPassword('avisos@genefit.test', 'Pesas-2026!'); await S.db.doc('config/coach').set({ uid: r.user.uid, nombre: 'Gene' }); });
   await ver(C, 'Mis clientes');
-  const caja = C.locator('details.card', { hasText: 'Avisos de registros y entrenos' });
+  const caja = C.locator('details.card', { hasText: 'Avisos de clientes' });
   await caja.getByRole('button', { name: 'Activar', exact: true }).click(); await ver(C, 'se suscriba al mismo tema');
   await caja.screenshot({ path: OUT + '/avisos-panel.png' });
   // Registro
@@ -48,6 +48,11 @@ try {
   sinRed = true; await entrenar(K); await K.click('#btnGuardar'); await K.waitForFunction(() => ls.get('gf-avisos', []).length === 1);
   sinRed = false; await K.evaluate(() => dispatchEvent(new Event('online'))); await cuantos('terminó su entreno', 2);
   assert.equal(await K.evaluate(() => ls.get('gf-avisos', []).length), 0);
+  // Ingreso: no se repite recién registrado; sí al volver otro día, y no otra vez antes de 4 horas
+  await cuantos('ingresó a Genefit', 0);
+  await K.evaluate(async () => { await S.db.doc(BASE()).update({ alta: Date.now() - 864e5 }); ls.set('gf-ingreso-' + S.me, 0); });
+  await K.reload(); await K.waitForFunction(() => S.perfil); await cuantos('ingresó a Genefit', 1);
+  await K.reload(); await K.waitForFunction(() => S.perfil); await cuantos('ingresó a Genefit', 1);
   assert.ok(!ntfy.some(m => /Ana|Curl/.test(JSON.stringify(m))), 'ntfy no lleva nombres ni datos');
   assert.deepEqual(errores, []);
   console.log('avisos: TODO BIEN');

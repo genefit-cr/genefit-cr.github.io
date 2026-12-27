@@ -53,9 +53,9 @@ try {
 
   // Avisos de registros y entrenos con ntfy
   await C.evaluate(() => irA('clientes'));
-  await C.locator('details.card', { hasText: 'Avisos de registros y entrenos' }).getByRole('button', { name: 'Activar', exact: true }).click();
+  await C.locator('details.card', { hasText: 'Avisos de clientes' }).getByRole('button', { name: 'Activar', exact: true }).click();
   await ver(C, 'suscríbete al tema');
-  await C.waitForTimeout(300); await C.locator('details.card', { hasText: 'Avisos de registros y entrenos' }).scrollIntoViewIfNeeded().catch(() => {});
+  await C.waitForTimeout(300); await C.locator('details.card', { hasText: 'Avisos de clientes' }).scrollIntoViewIfNeeded().catch(() => {});
   await foto(C, 'avisos-ntfy');
   await C.getByRole('button', { name: 'Enviar prueba' }).click();
   await C.waitForTimeout(500);
