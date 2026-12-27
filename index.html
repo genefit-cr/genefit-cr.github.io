@@ -378,18 +378,15 @@ function mapaMusculos(mus,opc={}){
   s+=`<text x="${F}" y="270" text-anchor="middle" class="mt">Frente</text><text x="${B}" y="270" text-anchor="middle" class="mt">Espalda</text></svg>`;
   return s}
 
-/* Pasos de técnica: traducción guardada (si existe) → inglés de la base pública */
-let PASOS=undefined,INSTR=null;const TRAD={};
-async function pasosES(){if(PASOS!==undefined)return PASOS;try{const r=await fetch('pasos.json');PASOS=r.ok?await r.json():null}catch(e){PASOS=null}return PASOS}
-async function instrEN(id){if(!INSTR){INSTR={};for(const u of ['https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json','https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/dist/exercises.json']){try{const a=await(await fetch(u)).json();a.forEach(x=>INSTR[x.id]=x.instructions||[]);break}catch(e){}}}return INSTR[id]||[]}
+/* Pasos de técnica: siempre en español. Vienen de pasos.json; si no hay, de la traducción guardada en Firebase. */
+let PASOS=null;const TRAD={};
+async function pasosES(){if(!PASOS){try{const r=await fetch('pasos.json');if(r.ok)PASOS=await r.json()}catch(e){}}return PASOS}
 async function cargarPasos(e){
-  const pintar=(l,nota)=>{const el=$('#pasos');if(!el)return;el.innerHTML=(nota?`<div class="small">${esc(nota)}</div>`:'')+l.map((x,i)=>`<div class="paso"><span>${i+1}</span><span>${esc(x)}</span></div>`).join('')};
+  const pintar=l=>{const el=$('#pasos');if(!el)return;el.innerHTML=l.map((x,i)=>`<div class="paso"><span>${i+1}</span><span>${esc(x)}</span></div>`).join('')};
   const P=await pasosES();if(P&&P[e.id]?.length)return pintar(P[e.id]);
   if(TRAD[e.id])return pintar(TRAD[e.id]);
   if(S.db){try{const d=await S.db.doc('trad/'+e.id).get();if(d.exists&&Array.isArray(d.data().pasos)){TRAD[e.id]=d.data().pasos;return pintar(TRAD[e.id])}}catch(x){}}
-  const en=await instrEN(e.id);if(!$('#pasos'))return;
-  if(!en.length){$('#pasos').innerHTML='<div class="small">Este ejercicio no tiene instrucciones.</div>';return}
-  pintar(en,'Instrucciones en inglés:')}
+  const el=$('#pasos');if(el)el.innerHTML=`<div class="small">${P?'Este ejercicio no tiene instrucciones.':'No se pudieron cargar las instrucciones. Revisa tu conexión y vuelve a abrir el ejercicio.'}</div>`}
 
 /* ================= Estado ================= */
 const S={db:null,auth:null,coachNombre:'',sinCoach:false,authModo:'entrar',me:null,meName:'',esOwner:false,listo:false,sinDb:false,modo:'cliente',tab:null,vista:null,
