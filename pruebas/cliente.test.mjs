@@ -66,7 +66,9 @@ try {
   await K.locator('#sheet').getByText('Sin señal').waitFor({ timeout: 6000 }); await K.waitForTimeout(400); await foto(K, '7-sin-senal');
   igual('Entreno cerrado sin señal', await K.evaluate(() => [!!S.ses, S.hist.length]), [false, 1]);
   await K.context().setOffline(false); await K.evaluate(() => cerrarHoja());
-  await C.evaluate(() => abrirCliente(L)); await C.waitForFunction(() => S.det.hist.length === 1 && S.det.recs.length === 1 && S.clientes.find(c => c.id === L).ultimo, null, { timeout: 45000 });
+  await C.waitForFunction(() => S.clientes.find(c => c.id === L).ultimo, null, { timeout: 45000 });
+  // Se lee directo del servidor: entreno, récord y ficha llegan juntos o no llega ninguno
+  igual('Llegó completo al volver la señal', await C.evaluate(async () => { const n = async c => (await S.db.collection(`clientes/${L}/${c}`).get({ source: 'server' })).size; return [await n('historial'), await n('records')]; }), [1, 1]);
   // Peso por error: avisa, y el récord se corrige al editar y al borrar
   const rec = () => K.evaluate(() => S.recs.find(r => r.nombre === 'Extensión de pierna')?.kg ?? null);
   igual('Récord inicial', await rec(), 40);
