@@ -17,6 +17,7 @@ Esta guía explica cómo están protegidos y los pasos que hay que hacer **una v
 | Zonas de dolor que reporta | ✅ | ✅ | ❌ | ❌ |
 | Su nombre y número en un reto (solo si se une) | ✅ | ✅ | ✅ | ❌ |
 | Número SINPE y precio por sesión | ✅ | ✅ | ✅ | ❌ |
+| Ganancias, gastos y seguimiento (`ganancias.html`) | ❌ | ✅ (solo quien administra) | ❌ | ❌ |
 
 Además:
 - Nadie puede hacerse pasar por el coach ni escribir mensajes a nombre de otra persona.

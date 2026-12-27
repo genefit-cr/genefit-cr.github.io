@@ -465,9 +465,9 @@ function crearSiFalta(){if(S.perfil!==null||S.acceso===undefined||S.acceso?.bloq
   const base={alias:S.meName.slice(0,40),alta:Date.now(),compartir:false,v:2};
   // Si las reglas publicadas aún no conocen "sexo", se crea sin ese campo (el color queda guardado en el teléfono).
   S.db.doc(BASE()).set(S.sexoNuevo?{...base,sexo:S.sexoNuevo}:base).catch(e=>{if(S.sexoNuevo&&e?.code==='permission-denied')return S.db.doc(BASE()).set(base);throw e}).then(()=>{S.creando=false;avisarRegistro()},e=>{S.creando=false;console.warn(e)})}
-function suscribirCoach(){
-  S.clientesIds=null;sub('modo',S.db.collection('clientes'),s=>{const antes=S.clientesIds;S.clientes=docs(s);revisarNuevos(antes)});
-  sub('modo',S.db.collection('acceso'),s=>{S.accesos=docs(s);S.sinReglasAcceso=false},()=>{S.accesos=[];S.sinReglasAcceso=true});
+function suscribirCoach(){S.cliListos=S.accListos=false;
+  S.clientesIds=null;sub('modo',S.db.collection('clientes'),s=>{const antes=S.clientesIds;S.clientes=docs(s);S.cliListos=true;revisarNuevos(antes);pedirSincPagos()});
+  sub('modo',S.db.collection('acceso'),s=>{S.accesos=docs(s);S.accListos=true;S.sinReglasAcceso=false;pedirSincPagos()},()=>{S.accesos=[];S.sinReglasAcceso=true});
   sub('modo',S.db.collection('plantillas'),s=>S.plantillas=docs(s).sort((a,b)=>(a.orden||0)-(b.orden||0)));
   suscribirRetos();
 }
@@ -693,7 +693,7 @@ function verPolitica(){abrirHoja(`<div class="row between"><h2>Tu privacidad</h2
   <p><b>Quién los ve:</b> tú y ${ENTRENA.corto}. Otros clientes no ven nada tuyo, salvo tu nombre y tu marca si te unes a un reto. Tus medidas y fotos privadas las ves solo tú.</p>
   <p><b>Dónde:</b> en Firebase, el servicio de bases de datos de Google, en servidores de Estados Unidos, con conexión cifrada y reglas que deciden quién ve cada dato.</p>
   <p><b>Tus derechos (Ley 8968):</b> puedes pedir ver, corregir o borrar tus datos, o retirar tu autorización, escribiéndole a ${ENTRENA.corto}. No tiene costo. Si sientes que no se respetaron, puedes acudir a la PRODHAB.</p>
-  <p><b>Cuánto tiempo:</b> mientras tengas cuenta. Si pides borrarla, se eliminan tus datos.</p></div>`)}
+  <p><b>Cuánto tiempo:</b> mientras tengas cuenta. Si pides borrarla, se eliminan tus datos; solo se conserva el registro de tus pagos para las cuentas.</p></div>`)}
 
 /* ================= CLIENTE: Hoy ================= */
 function rutinaDeHoy(){
@@ -1455,7 +1455,7 @@ async function aceptarCompra(cid,id,b){const c=S.clientes.find(x=>x.id===cid),p=
   if(p.pl)return aceptarPlan(cid,c,p);
   const inp=b?.closest('section')?.querySelector('input'),n=inp?Math.round(+inp.value):p.c;
   if(!(n>=1&&n<=SES_AJ_MAX))return toast(`Escribe un número de 1 a ${SES_AJ_MAX}`);
-  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAprob:{[id]:{c:n,t:Date.now()}},alias:aliasDe(cid)},{merge:true});
+  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAprob:{[id]:{c:n,t:Date.now(),f:Date.now(),m:n*PRECIO_SESION}},alias:aliasDe(cid)},{merge:true});
     if(n!==p.c)await avisarCliente(cid,`Confirmé tu pago de ${n} sesi${n===1?'ón':'ones'} (habías pedido ${p.c}).`);
     if(p.comp){await S.db.doc(`clientes/${cid}/comprobantes/${p.comp}`).update({estado:'aprobado',revisado:Date.now()}).catch(()=>{});if(c?.compPend?.id===p.comp)await S.db.doc('clientes/'+cid).update({compPend:del})}},
     `Pago confirmado: ${n} sesi${n===1?'ón activa':'ones activas'}`)}
@@ -1468,7 +1468,7 @@ async function avisarCliente(cid,texto){const m={de:S.me,texto,fecha:Date.now()}
 // Coach: un plan pagado suma 1 mes desde hoy, o desde la fecha en que vence si todavía está vigente
 async function aceptarPlan(cid,c,p){const a=accesoDe(cid),del=firebase.firestore.FieldValue.delete();
   const hasta=unMesDespues(Math.max(Date.now(),a?.pagoHasta||0));
-  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAprob:{[p.id]:{c:0,t:Date.now()}},pagoHasta:hasta,ultPago:Date.now(),plan:p.pl,alias:aliasDe(cid)},{merge:true});
+  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAprob:{[p.id]:{c:0,t:Date.now(),f:Date.now(),m:PLANES[p.pl].p}},pagoHasta:hasta,ultPago:Date.now(),plan:p.pl,alias:aliasDe(cid)},{merge:true});
     if(p.comp){await S.db.doc(`clientes/${cid}/comprobantes/${p.comp}`).update({estado:'aprobado',revisado:Date.now()}).catch(()=>{});if(c?.compPend?.id===p.comp)await S.db.doc('clientes/'+cid).update({compPend:del})}
     await avisarCliente(cid,`Confirmé tu pago del plan ${planTxt(p.pl)}. Está activo hasta el ${fechaLarga(hasta)}.`)},`Plan ${planTxt(p.pl)} activo hasta el ${fechaLarga(hasta)}`)}
 /* Coach: anular una sesión usada por error (o restaurarla). Queda el registro. */
@@ -1476,6 +1476,23 @@ async function anularSesion(cid,id,deshacer,b){if(!deshacer&&!b.dataset.ok){b.da
   const c=S.clientes.find(x=>x.id===cid),l=c&&sesCli(c).log.find(x=>x.id===id);if(!l)return;
   await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAnul:{[id]:deshacer?firebase.firestore.FieldValue.delete():Date.now()},alias:aliasDe(cid)},{merge:true});
     await avisarCliente(cid,deshacer?`Volví a contar tu sesión del ${fechaHora(l.t)}.`:`Anulé tu sesión del ${fechaHora(l.t)}${l.r?' ('+l.r+')':''}. Ya no se descuenta.`)},deshacer?'Sesión restaurada':'Sesión anulada. Le avisamos por el chat.')}
+/* Registro de pagos para la página privada de ganancias (ganancias.html).
+   Se arma con lo que la coach ya confirmó y se copia a la carpeta privada de la coach (privado/{uid}/pagos): nombre, monto, fecha y tipo de pago.
+   Así la historia no se pierde si se elimina a un cliente. Repetir la copia no duplica nada. */
+function listaPagos(){const L=[];
+  for(const c of S.clientes){if(c.id===S.me)continue;const a=accesoDe(c.id)||{},ap=a.sesAprob||{},re=a.sesRech||{},reg=Object.entries(a.planReg||{}),paq=c.ses?.paq||[];
+    const pon=(id,t,tipo,n,monto,medio,estado='ok')=>L.push({id:c.id+'_'+id,cid:c.id,alias:nombreCliente(c).slice(0,40),t:+t||0,tipo,c:n,monto:Math.round(+monto||0),medio:METODOS[medio]?medio:'otro',estado});
+    for(const p of paq){const v=ap[p.id],pl=PLANES[p.pl]?p.pl:'',n=pl?0:+(v?.c??p.c)||0,monto=v?.m??(pl?PLANES[pl].p:n*PRECIO_SESION);
+      if(v)pon(p.id,v.f||v.t,pl||'ses',n,monto,p.m);else if(re[p.id])pon(p.id,p.t,pl||'ses',n,monto,p.m,'anulado')}
+    for(const [id,v] of reg)if(PLANES[v.pl])pon(id,v.t,v.pl,0,v.m,'genesis');
+    // Planes registrados a mano antes de existir este registro: solo se conoce el último.
+    if(a.ultPago&&PLANES[a.plan]&&!reg.length&&!paq.some(p=>p.pl))pon('u'+a.ultPago,a.ultPago,a.plan,0,PLANES[a.plan].p,'genesis')}
+  return L}
+let tSincPagos=null;
+function pedirSincPagos(){clearTimeout(tSincPagos);if(S.cliListos&&S.accListos)tSincPagos=setTimeout(sincPagos,800)}
+async function sincPagos(){if(!S.esOwner||S.modo!=='coach')return;const k='gf-pagos-'+S.me,ya=ls.get(k,{});
+  for(const {id,...d} of listaPagos()){const f=JSON.stringify(d);if(ya[id]===f)continue;
+    try{await S.db.doc(PRIV()+'/pagos/'+id).set(d);ya[id]=f;ls.set(k,ya)}catch(e){console.warn('pagos',e);return}}}
 /* Coach: cambiar o anular compras ya confirmadas (ej. pidió 20 y solo pagó 10) */
 const comprasAjustables=c=>sesCli(c).paq.filter(p=>p.estado==='ok'&&p.m!=='genesis');
 function abrirAjuste(cid){const c=S.clientes.find(x=>x.id===cid);if(!c)return;const s=sesCli(c),l=comprasAjustables(c);
@@ -1487,7 +1504,7 @@ function abrirAjuste(cid){const c=S.clientes.find(x=>x.id===cid);if(!c)return;co
    <button class="btn ghost block" onclick="cerrarHoja()">Listo</button></div>`)}
 async function ajustarCompra(cid,id,k){const c=S.clientes.find(x=>x.id===cid),p=c&&comprasAjustables(c).find(x=>x.id===id);if(!p)return;
   const n=Math.round(+$('#aj-'+k)?.value);if(!(n>=1&&n<=SES_AJ_MAX))return toast(`Escribe un número de 1 a ${SES_AJ_MAX}`);if(n===p.c)return toast('No cambiaste el número');
-  if(await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAprob:{[id]:{c:n,t:Date.now()}}},{merge:true});
+  if(await escribir(async()=>{const v=accesoDe(cid)?.sesAprob?.[id]||{};await S.db.doc('acceso/'+cid).set({sesAprob:{[id]:{c:n,t:Date.now(),f:v.f||v.t||Date.now(),...(p.pl?{}:{m:n*PRECIO_SESION})}}},{merge:true});
     await avisarCliente(cid,`Ajusté tu compra del ${fecha(p.t)}: ahora son ${n} sesi${n===1?'ón':'ones'} (antes ${p.c}).`)},`Listo: esa compra ahora vale ${n}`))cerrarHoja()}
 async function anularCompra(cid,id,b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para anularla';return}
   const c=S.clientes.find(x=>x.id===cid),p=c&&comprasAjustables(c).find(x=>x.id===id);if(!p)return;const del=firebase.firestore.FieldValue.delete();
@@ -1502,7 +1519,7 @@ function cardPlanCoach(c,n){const a=accesoDe(c.id),p=pago(a),activo=a?.pagoHasta
    ${ok?'':`<span class="small" style="color:var(--warn)">${esc(n)} no puede entrenar: no tiene plan vigente, sesiones ni autorización.</span>`}</section>`}
 async function registrarPlan(cid,k,b){if(!b.dataset.ok){b.dataset.ok=1;b.innerHTML=`Toca otra vez para<br>registrar ${colones(PLANES[k].p)}`;return}
   const a=accesoDe(cid),hasta=unMesDespues(Math.max(Date.now(),a?.pagoHasta||0));
-  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({pagoHasta:hasta,ultPago:Date.now(),plan:k,alias:aliasDe(cid)},{merge:true});
+  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({pagoHasta:hasta,ultPago:Date.now(),plan:k,planReg:{['r'+uid()]:{pl:k,t:Date.now(),m:PLANES[k].p}},alias:aliasDe(cid)},{merge:true});
     await avisarCliente(cid,`Registré tu pago del plan ${planTxt(k)}. Está activo hasta el ${fechaLarga(hasta)}.`)},`Plan activo hasta el ${fechaLarga(hasta)}`)}
 async function autorizar(cid,on){await escribir(()=>S.db.doc('acceso/'+cid).set({autorizado:on,alias:aliasDe(cid)},{merge:true}),on?'Autorizado: ya puede entrenar':'Autorización quitada')}
 function cardSesionesCoach(c,n){const s=sesCli(c),p=estadoSes(c),a=accesoDe(c.id);
@@ -1698,7 +1715,7 @@ async function eliminarCliente(cid,b){if(!b.dataset.ok){b.dataset.ok=1;b.textCon
   if(ok)cerrarCliente();else{b.disabled=false;b.textContent='Eliminar cliente'}}
 function vPagos(){const C=S.clientes.filter(c=>c.id!==S.me).map(c=>({c,n:nombreCliente(c),p:estadoSes(c),s:sesCli(c)}));
   const ids=new Set(C.map(x=>x.c.id)),fuera=S.accesos.filter(a=>a.bloqueado&&!ids.has(a.id)),cuenta=k=>C.filter(x=>x.p.k===k).length;
-  let h=`<div class="stack" style="padding-top:12px"><div><span class="small">Panel del entrenador</span><h1>Sesiones</h1></div>`;
+  let h=`<div class="stack" style="padding-top:12px"><div class="row between"><div><span class="small">Panel del entrenador</span><h1>Sesiones</h1></div><a class="btn sm ghost" href="ganancias.html">Ganancias</a></div>`;
   const pend=C.filter(x=>x.p.k==='pend');
   if(pend.length)h+=`<span class="lbl">Compras por confirmar · ${pend.length}</span><div class="stack s8">${pend.map(({c,n,s})=>`<div class="card" style="padding:12px;flex-direction:row;align-items:center">${avatar(n)}<div class="grow"><b>${esc(n)}</b><div class="small">${s.pend.c} sesiones · ${esc(METODOS[s.pend.m]||'')} · ${hace(s.pend.t)}</div></div><button class="btn sm primary" onclick="abrirCliente(${J(c.id)})">Revisar</button></div>`).join('')}</div>`;
   h+=`<div class="grid3"><div class="tile"><span class="big" style="color:var(--accent)">${cuenta('ok')}</span><span class="tiny">Con sesiones</span></div><div class="tile"><span class="big" style="color:var(--warn)">${cuenta('pronto')}</span><span class="tiny">Les quedan 1 o 2</span></div><div class="tile"><span class="big" style="color:var(--danger)">${cuenta('venc')}</span><span class="tiny">Se les acabaron</span></div></div>`;
