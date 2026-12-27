@@ -34,8 +34,8 @@ try {
   igual('Enlace a precios en la entrada', await K.getByRole('link', { name: 'Ver planes y precios' }).getAttribute('href'), 'precios/');
   await cuenta(K, 'Laura', 'laura@genefit.test');
   // Precios antes de los datos de salud
-  await ver(K, 'Elegir Solo rutinas'); igual('Orden de los planes', (await K.locator('#view section .btn').allInnerTexts()).slice(0, 3), ['Comprar sesiones', 'Elegir Rutinas y evaluación', 'Elegir Solo rutinas']); igual('Ficha antes de los precios', await K.locator('#f-edad').count(), 0); await foto(K, '1-precios');
-  await K.getByRole('button', { name: 'Elegir Solo rutinas' }).click(); await ver(K, 'Comprar plan'); await K.click('#cp-ok');
+  await ver(K, 'Elegir Rutina'); igual('Orden de los planes', (await K.locator('#view section .btn').allInnerTexts()).slice(0, 3), ['Comprar sesiones', 'Elegir Evaluación más rutina', 'Elegir Rutina']); igual('Ficha antes de los precios', await K.locator('#f-edad').count(), 0); await foto(K, '1-precios');
+  await K.getByRole('button', { name: 'Elegir Rutina', exact: true }).click(); await ver(K, 'Comprar plan'); await K.click('#cp-ok');
   // Ahora sí la ficha, con borrador
   await K.fill('#f-edad', '34'); await K.locator('[data-v="Principiante"]').click(); await K.locator('[data-f="les"][data-v="Rodilla"]').click();
   await K.reload(); await K.locator('#f-edad').waitFor();
@@ -46,7 +46,7 @@ try {
   await K.getByRole('button', { name: 'Toca otra vez para cancelarla' }).click(); await ver(K, 'Compra cancelada');
   await C.waitForFunction(() => { const c = S.clientes.find(x => x.alias === 'Laura'); return c && !sesCli(c).pend && c.ultMsg?.texto.startsWith('Cancelé mi compra'); });
   igual('Borrador borrado', await K.evaluate(() => sessionStorage.getItem('gf-ficha')), null);
-  await K.getByRole('button', { name: 'Elegir Solo rutinas' }).click(); await K.click('#cp-ok'); await ver(K, 'Pago por confirmar');
+  await K.getByRole('button', { name: 'Elegir Rutina', exact: true }).click(); await K.click('#cp-ok'); await ver(K, 'Pago por confirmar');
   await C.evaluate(() => { window.L = S.clientes.find(x => x.alias === 'Laura').id; abrirCliente(L); });
   await C.getByRole('button', { name: 'Aceptar pago' }).click(); await ver(K, 'Vigente hasta el');
   if (/Compra tu paquete/.test(await cuerpo(K))) mal.push('Hoy ofrece sesiones a quien tiene plan');
