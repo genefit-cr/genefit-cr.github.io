@@ -26,5 +26,5 @@ cat > firebase.json <<JSON
  "emulators":{"firestore":{"port":8080,"host":"127.0.0.1"},"auth":{"port":9099,"host":"127.0.0.1"},"ui":{"enabled":false},"hub":{"host":"127.0.0.1"},"logging":{"host":"127.0.0.1"}}}
 JSON
 npx firebase emulators:exec --only firestore,auth --project genefit-test \
-  "node reglas.test.mjs firestore.rules && node ganancias.test.mjs && node app.test.mjs" 2>&1 \
+  "node reglas.test.mjs firestore.rules && node ganancias.test.mjs && node avisos.test.mjs && node app.test.mjs" 2>&1 \
   | grep -vE "MetadataLookup|trace-warnings|^i  |^⚠|^✔|GrpcConnection|^\s*$|for '(create|update|delete|get|list)'|No matching allow|PERMISSION_DENIED"

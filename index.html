@@ -463,7 +463,7 @@ function crearSiFalta(){if(S.perfil!==null||S.acceso===undefined||S.acceso?.bloq
   // Si las reglas publicadas aún no conocen "sexo", se crea sin ese campo (el color queda guardado en el teléfono).
   S.db.doc(BASE()).set(S.sexoNuevo?{...base,sexo:S.sexoNuevo}:base).catch(e=>{if(S.sexoNuevo&&e?.code==='permission-denied')return S.db.doc(BASE()).set(base);throw e}).then(()=>{S.creando=false;avisarRegistro()},e=>{S.creando=false;console.warn(e)})}
 function suscribirCoach(){S.cliListos=S.accListos=false;
-  S.clientesIds=null;sub('modo',S.db.collection('clientes'),s=>{const antes=S.clientesIds;S.clientes=docs(s);S.cliListos=true;revisarNuevos(antes);pedirSincPagos()});
+  S.clientesIds=null;S.ultVistos=null;sub('modo',S.db.collection('clientes'),s=>{const antes=S.clientesIds;S.clientes=docs(s);S.cliListos=true;revisarNuevos(antes);revisarEntrenos();pedirSincPagos()});
   sub('modo',S.db.collection('acceso'),s=>{S.accesos=docs(s);S.accListos=true;S.sinReglasAcceso=false;pedirSincPagos()},()=>{S.accesos=[];S.sinReglasAcceso=true});
   sub('modo',S.db.collection('plantillas'),s=>S.plantillas=docs(s).sort((a,b)=>(a.orden||0)-(b.orden||0)));
   suscribirRetos();
@@ -909,6 +909,7 @@ async function guardarSesion(){
   });
   if(!ok){const b=$('#btnGuardar');if(b)b.disabled=false;return}
   {const H2=[{id,fecha:f,prs,detalle,series,volumen:Math.round(vol)},...S.hist.filter(h=>h.id!==id)];S.db.doc(BASE()).update({tend:tendencias(H2)}).catch(e=>console.warn('tend',e));actualizarRetos(H2)}
+  if(!ed)avisarEntreno();
   cerrarHoja();S.ses=null;guardarSes();try{wake?.release()}catch(e){}wake=null;S.vista=null;
   if(ed){S.tab='progreso';S.progTab='historial';render();return toast('Cambios guardados')}
   S.tab='hoy';render();scrollTo(0,0);
@@ -1286,36 +1287,49 @@ async function borrarReto(id,b){if(!b.dataset.ok){b.dataset.ok=1;b.style.color='
 function suscribirRetos(){sub('modo',S.db.collection('retos'),s=>{S.retos=docs(s);cortar('retos');S.retoYo={};
   if(S.modo==='cliente')for(const r of S.retos.filter(x=>x.hasta>=Date.now()-3*DIA))sub('retos',S.db.doc(`retos/${r.id}/participantes/${S.me}`),d=>{S.retoYo={...S.retoYo,[r.id]:d.exists}})})}
 
-/* ================= Aviso al coach cuando se registra un cliente ================= */
+/* ================= Aviso al coach cuando se registra o entrena un cliente ================= */
 /* Dentro de Genefit: aviso y notificación del teléfono (con la app abierta o minimizada).
    Con la app cerrada: la app gratis "ntfy" recibe un aviso sin datos personales. */
 function revisarNuevos(antes){const yo=S.me,lim=Date.now()-15*60000;
   if(antes)for(const c of S.clientes)if(!antes.has(c.id)&&c.id!==yo&&(c.alta||0)>lim)avisarNuevo(c);
   S.clientesIds=new Set(S.clientes.map(c=>c.id));if(ls.get('gf-visto-alta',null)==null)ls.set('gf-visto-alta',Date.now())}
-async function avisarNuevo(c){const n=nombreCliente(c);toast(`Nuevo cliente: ${n}`);try{navigator.vibrate?.([120,60,120])}catch(e){}
-  if('Notification' in window&&Notification.permission==='granted'){try{const r=await navigator.serviceWorker?.getRegistration();const o={body:`${n} acaba de crear su cuenta en Genefit.`,icon:'icons/icon-192.png',badge:'icons/favicon-32.png',tag:'nuevo-'+c.id};if(r)await r.showNotification('Nuevo cliente',o);else new Notification('Nuevo cliente',o)}catch(e){}}}
+/* Entrenos: se compara la fecha del último entreno de cada cliente con la que ya se había visto. */
+function revisarEntrenos(){const V=S.ultVistos,lim=Date.now()-15*60000;
+  if(V)for(const c of S.clientes)if(c.id!==S.me&&(c.ultimo||0)>lim&&c.ultimo>(V.get(c.id)||0))avisarEntrenoDe(c);
+  S.ultVistos=new Map(S.clientes.map(c=>[c.id,c.ultimo||0]))}
+async function avisarEntrenoDe(c){const n=nombreCliente(c),pr=c.ultPRs?` · ${c.ultPRs} récord${c.ultPRs>1?'s':''}`:'';
+  toast(`${n} terminó su entreno`);notificarCoach(`${n} entrenó`,`${c.ultTitulo||'Entreno'} · ${c.ultMin||0} min${pr}`,'entreno-'+c.id)}
+async function avisarNuevo(c){const n=nombreCliente(c);toast(`Nuevo cliente: ${n}`);notificarCoach('Nuevo cliente',`${n} acaba de crear su cuenta en Genefit.`,'nuevo-'+c.id)}
+async function notificarCoach(titulo,body,tag){try{navigator.vibrate?.([120,60,120])}catch(e){}
+  if('Notification' in window&&Notification.permission==='granted'){try{const r=await navigator.serviceWorker?.getRegistration();const o={body,icon:'icons/icon-192.png',badge:'icons/favicon-32.png',tag,renotify:true};if(r)await r.showNotification(titulo,o);else new Notification(titulo,o)}catch(e){}}}
 const nuevosDesde=()=>{const v=ls.get('gf-visto-alta',Date.now());return S.clientes.filter(c=>c.id!==S.me&&(c.alta||0)>v).sort((a,b)=>b.alta-a.alta)};
 function tarjetaNuevos(){const N=nuevosDesde();if(!N.length)return'';
   return `<section class="card line" style="border-color:var(--accent);background:var(--ok-bg)"><div class="row between"><b>${N.length===1?'1 cliente nuevo':N.length+' clientes nuevos'}</b><button class="btn sm ghost" onclick="ls.set('gf-visto-alta',Date.now());render()">Listo</button></div>
    <span class="small" style="color:var(--ok-fg)">${N.slice(0,6).map(c=>`${esc(nombreCliente(c))} (${hace(c.alta)})`).join(' · ')}</span></section>`}
 function cardAvisosCoach(){const c=S.coachCfg||{},perm='Notification' in window?Notification.permission:'no';
   const abierto=S.avisosAbierto??!(c.ntfy||perm==='granted');
-  return `<details class="card" ${abierto?'open':''} ontoggle="S.avisosAbierto=this.open"><summary style="font-weight:700;cursor:pointer">Avisos de clientes nuevos ${c.ntfy?'<span class="pill ok" style="margin-left:6px">ntfy activo</span>':''}</summary>
+  return `<details class="card" ${abierto?'open':''} ontoggle="S.avisosAbierto=this.open"><summary style="font-weight:700;cursor:pointer">Avisos de registros y entrenos ${c.ntfy?'<span class="pill ok" style="margin-left:6px">ntfy activo</span>':''}</summary>
    <div class="stack" style="margin-top:12px">
    <div><b>En este teléfono</b><div class="small">${perm==='granted'?'Activado: te avisamos cuando tienes Genefit abierta o minimizada.':perm==='denied'?'Bloqueaste las notificaciones de Genefit. Actívalas en los ajustes del navegador.':perm==='no'?'Este navegador no permite notificaciones.':'Te avisamos cuando tienes Genefit abierta o minimizada.'}</div>
     ${perm==='default'?`<button class="btn sm primary" style="margin-top:8px" onclick="pedirNotif()">Activar notificaciones</button>`:''}</div>
    <div><b>Con Genefit cerrada (gratis, con ntfy)</b>
     ${c.ntfy?`<div class="small">1. Instala la app <b>ntfy</b> (<a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener" style="color:var(--accent)">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener" style="color:var(--accent)">iPhone</a>).<br>2. Toca <b>+</b> y suscríbete a este tema:</div>
       <button class="tile" style="border:0;text-align:left;color:var(--fg);background:var(--raise);margin:8px 0" onclick="copiar(${J(c.ntfy)},'Tema copiado')"><span class="tiny">Tema · toca para copiar</span><b class="num" style="word-break:break-all">${esc(c.ntfy)}</b></button>
-      <div class="small">3. Listo: cuando alguien se registre te llega «Se registró un cliente nuevo», sin nombres ni datos.</div>
+      <div class="small">3. Listo: te llega un aviso cuando alguien se registra, termina un entreno o compra. No lleva nombres: al abrir Genefit, quien entrenó de último sale de primero en la lista.<br>4. Si otra persona también quiere recibirlos, que se suscriba al mismo tema en su teléfono.</div>
       <div class="grid2" style="margin-top:8px"><button class="btn sm ghost" onclick="probarNtfy()">Enviar prueba</button><button class="btn sm danger" onclick="ntfyActivar(false)">Desactivar</button></div>`
      :`<div class="small">Instala la app gratis ntfy y te llega una notificación aunque Genefit esté cerrada.</div><button class="btn sm primary" style="margin-top:8px" onclick="ntfyActivar(true)">Activar</button>`}</div></div></details>`}
 async function pedirNotif(){try{await Notification.requestPermission()}catch(e){}render()}
 async function ntfyActivar(on){S.avisosAbierto=true;const tema=on?'genefit-'+[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(36).padStart(2,'0')).join('').slice(0,20):firebase.firestore.FieldValue.delete();
   await escribir(()=>S.db.doc('config/coach').set({ntfy:tema},{merge:true}),on?'Listo. Ahora suscríbete al tema en la app ntfy.':'Avisos de ntfy desactivados')}
-function enviarNtfy(tema,mensaje){if(!tema)return;try{fetch('https://ntfy.sh/',{method:'POST',mode:'no-cors',body:JSON.stringify({topic:tema,title:'Genefit',message:mensaje,tags:['tada'],click:APP_URL})}).catch(()=>{})}catch(e){}}
-function probarNtfy(){enviarNtfy(S.coachCfg?.ntfy,'Prueba: así te van a llegar los avisos de clientes nuevos.');toast('Prueba enviada. Revisa la app ntfy.')}
+function enviarNtfy(tema,mensaje,icono='tada'){if(!tema)return;
+  // Si no hay señal, el aviso queda guardado y sale cuando vuelva.
+  const guardar=()=>ls.set('gf-avisos',[...ls.get('gf-avisos',[]),[tema,mensaje,icono]].slice(-5));
+  try{fetch('https://ntfy.sh/',{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({topic:tema,title:'Genefit',message:mensaje,tags:[icono],click:APP_URL})}).catch(guardar)}catch(e){guardar()}}
+function reenviarAvisos(){const P=ls.get('gf-avisos',[]);if(!P.length||navigator.onLine===false)return;ls.set('gf-avisos',[]);P.forEach(a=>enviarNtfy(...a))}
+addEventListener('online',reenviarAvisos);addEventListener('load',reenviarAvisos);
+function probarNtfy(){enviarNtfy(S.coachCfg?.ntfy,'Prueba: así te van a llegar los avisos de registros y entrenos.');toast('Prueba enviada. Revisa la app ntfy.')}
 function avisarRegistro(){if(!S.esOwner)enviarNtfy(S.coachCfg?.ntfy,'Se registró un cliente nuevo. Ábrelo en Genefit para verlo.')}
+function avisarEntreno(){if(!S.esOwner)enviarNtfy(S.coachCfg?.ntfy,'Un cliente terminó su entreno. Es el primero de tu lista en Genefit.','muscle')}
 
 /* ================= Entrar con huella o cara (WebAuthn) ================= */
 /* La huella nunca sale del teléfono: el sistema solo confirma que es la misma persona.

@@ -51,11 +51,11 @@ try {
   await C.getByText('Agregar Empuje, Tirón y Pierna de ejemplo').click();
   await ver(C, 'Pierna completa');
 
-  // Avisos de clientes nuevos con ntfy
+  // Avisos de registros y entrenos con ntfy
   await C.evaluate(() => irA('clientes'));
-  await C.locator('details.card', { hasText: 'Avisos de clientes nuevos' }).getByRole('button', { name: 'Activar', exact: true }).click();
+  await C.locator('details.card', { hasText: 'Avisos de registros y entrenos' }).getByRole('button', { name: 'Activar', exact: true }).click();
   await ver(C, 'suscríbete al tema');
-  await C.waitForTimeout(300); await C.locator('details.card', { hasText: 'Avisos de clientes nuevos' }).scrollIntoViewIfNeeded().catch(() => {});
+  await C.waitForTimeout(300); await C.locator('details.card', { hasText: 'Avisos de registros y entrenos' }).scrollIntoViewIfNeeded().catch(() => {});
   await foto(C, 'avisos-ntfy');
   await C.getByRole('button', { name: 'Enviar prueba' }).click();
   await C.waitForTimeout(500);
