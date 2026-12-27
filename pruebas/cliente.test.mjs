@@ -34,7 +34,7 @@ try {
   igual('Enlace a precios en la entrada', await K.getByRole('link', { name: 'Ver planes y precios' }).getAttribute('href'), 'precios/');
   await cuenta(K, 'Laura', 'laura@genefit.test');
   // Precios antes de los datos de salud
-  await ver(K, 'Elegir Solo rutinas'); igual('Ficha antes de los precios', await K.locator('#f-edad').count(), 0); await foto(K, '1-precios');
+  await ver(K, 'Elegir Solo rutinas'); igual('Orden de los planes', (await K.locator('#view section .btn').allInnerTexts()).slice(0, 3), ['Comprar sesiones', 'Elegir Rutinas y evaluación', 'Elegir Solo rutinas']); igual('Ficha antes de los precios', await K.locator('#f-edad').count(), 0); await foto(K, '1-precios');
   await K.getByRole('button', { name: 'Elegir Solo rutinas' }).click(); await ver(K, 'Comprar plan'); await K.click('#cp-ok');
   // Ahora sí la ficha, con borrador
   await K.fill('#f-edad', '34'); await K.locator('[data-v="Principiante"]').click(); await K.locator('[data-f="les"][data-v="Rodilla"]').click();
