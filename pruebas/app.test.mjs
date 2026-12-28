@@ -9,7 +9,6 @@ mkdirSync(OUT, { recursive: true });
 
 const b = await chromium.launch({ executablePath: CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const problemas = [];
-const ntfy = [];
 let paso = 0;
 async function nueva(nombre) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, userAgent: process.env.IPHONE ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' : undefined, serviceWorkers: 'block' });
@@ -17,7 +16,6 @@ async function nueva(nombre) {
     const u = r.request().url();
     if (u.startsWith('https://www.gstatic.com/firebasejs/')) return r.fulfill({ path: NM + u.split('/').pop(), contentType: 'text/javascript' });
     if (u.startsWith('http://localhost:8766/')) return r.continue();
-    if (u.startsWith('https://ntfy.sh/')) { ntfy.push(r.request().postData() || ''); return r.fulfill({ status: 200, body: '{}' }); }
     return r.abort(); // fuentes y fotos externas: no hacen falta para la prueba
   });
   const p = await ctx.newPage();
@@ -51,21 +49,13 @@ try {
   await C.getByText('Agregar Empuje, Tirón y Pierna de ejemplo').click();
   await ver(C, 'Pierna completa');
 
-  // Avisos de clientes nuevos con ntfy
   await C.evaluate(() => irA('clientes'));
-  await C.locator('details.card', { hasText: 'Avisos de clientes nuevos' }).getByRole('button', { name: 'Activar', exact: true }).click();
-  await ver(C, 'suscríbete al tema');
-  await C.waitForTimeout(300); await C.locator('details.card', { hasText: 'Avisos de clientes nuevos' }).scrollIntoViewIfNeeded().catch(() => {});
-  await foto(C, 'avisos-ntfy');
-  await C.getByRole('button', { name: 'Enviar prueba' }).click();
-  await C.waitForTimeout(500);
-  if (!ntfy.some(b => /Prueba/.test(b))) problemas.push('No se envió la prueba a ntfy');
 
   // 2. Cliente
   const K = await nueva('cliente');
   await crearCuenta(K, 'Ana Pérez', 'ana@genefit.test', 'Mujer');
   // Sin plan no se entrena: Génesis la autoriza y ella llena su ficha
-  await ver(C, 'Nuevo cliente: Ana Pérez');
+  await ver(C, '1 cliente nuevo');
   await ver(K, 'Elige tu plan');
   await C.waitForFunction(() => S.clientes.some(c => c.alias === 'Ana Pérez'));
   await C.evaluate(() => autorizar(S.clientes.find(c => c.alias === 'Ana Pérez').id, true));
@@ -76,10 +66,7 @@ try {
   await ver(K, 'Soy Génesis, tu entrenadora. Bienvenida');
   await foto(K, 'saludo');
   await K.getByRole('button', { name: '¡Vamos!' }).click();
-  await K.waitForTimeout(500);
-  const aviso = ntfy.find(b => /cliente nuevo/.test(b));
-  if (!aviso) problemas.push('No llegó el aviso de cliente nuevo a ntfy');
-  else if (/Ana/.test(aviso)) problemas.push('El aviso de ntfy no debe llevar el nombre');
+  await ver(C, '1 cliente nuevo');
   // Entrar con huella
   await K.evaluate(() => scrollTo(0, 0));
   await foto(K, 'oferta-huella');
