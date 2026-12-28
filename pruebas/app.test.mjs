@@ -306,7 +306,7 @@ try {
   await ver(C, 'Ana Pérez');
   await C.evaluate(() => cerrarHoja());
 
-  // Sesiones: el coach pone SINPE y precio; la clienta compra, adjunta comprobante y descuenta; el coach solo ve
+  // Sesiones: el coach pone SINPE y precio; la clienta compra y adjunta comprobante; el coach confirma y descuenta
   const png = { name: 'comprobante.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') };
   await C.evaluate(() => irA('pagos'));
   await C.fill('#sp-tel', '8888-1234'); await C.fill('#sp-tit', 'Gene Fit');
@@ -327,7 +327,7 @@ try {
   await foto(K, 'comprar-sesiones');
   await K.getByRole('button', { name: 'Comprar 12 sesiones' }).click();
   await ver(K, '12 sesiones · Pago por confirmar por Génesis');
-  if (await K.getByRole('button', { name: 'Usé una sesión' }).isEnabled()) problemas.push('No debía poder usar sesiones antes de la confirmación');
+  if (await K.getByRole('button', { name: 'Empezar sesión con Génesis' }).count()) problemas.push('No debía poder pedir sesión antes de la confirmación');
   await foto(K, 'compra-pendiente');
   // Génesis acepta el pago
   await C.evaluate(() => { const c = S.clientes.find(x => x.alias === 'Ana Pérez'); window.__ana = c.id; abrirCliente(c.id); });
@@ -340,13 +340,13 @@ try {
   await C.getByRole('button', { name: 'Aceptar pago' }).click();
   await ver(C, 'Pago confirmado: 12 sesiones activas');
   await ver(K, 'de 12 te quedan');
-  await K.getByRole('button', { name: 'Usé una sesión' }).click();
-  await K.fill('#us-r', ''); await K.getByRole('button', { name: 'Descontar 1 sesión' }).click(); await ver(K, 'Escribe qué rutina hiciste');
-  const chips = await K.evaluate(() => rutinasParaSesion());
-  if (!chips.length) problemas.push('No salieron rutinas para elegir al usar una sesión');
-  await K.fill('#us-t', '2026-10-20T18:30'); await K.fill('#us-r', 'Pierna y glúteo'); await K.fill('#us-n', 'Pierna');
-  await foto(K, 'usar-sesion');
-  await K.getByRole('button', { name: 'Descontar 1 sesión' }).click();
+  // Solo Génesis descuenta: la marca desde su panel, y se descuenta una vez
+  if (await K.getByRole('button', { name: 'Usé una sesión' }).count()) problemas.push('El cliente todavía puede descontar sesiones');
+  await C.getByRole('button', { name: 'Marcar sesión' }).click();
+  await C.fill('#ms-r', 'Pierna y glúteo'); await C.fill('#ms-n', 'Pierna');
+  await foto(C, 'usar-sesion');
+  await C.getByRole('button', { name: 'Descontar 1 sesión' }).click();
+  await ver(C, 'Sesión marcada. Le quedan 11.');
   await K.waitForFunction(() => sesDe(S.perfil, S.acceso).rest === 11, null, { timeout: 15000 });
   await K.locator('details', { hasText: 'Mis compras' }).locator('summary').click();
   await ver(K, 'Pago confirmado por Génesis ✓');
@@ -357,7 +357,6 @@ try {
   const truco = await K.evaluate(() => S.db.doc('acceso/' + S.me).set({ sesAprob: { x: { c: 99, t: 1 } } }, { merge: true }).then(() => 'pasó', e => e.code));
   if (truco !== 'permission-denied') problemas.push('El cliente pudo aprobarse sesiones: ' + truco);
   await ver(C, 'de 12 restantes');
-  if (await C.getByRole('button', { name: /Usé una sesión|Registrar sesión/ }).count()) problemas.push('El coach no debía poder registrar sesiones');
   await C.locator('details', { hasText: 'Sesiones usadas' }).locator('summary').click();
   await ver(C, 'Rutina: Pierna y glúteo');
   await C.locator('details', { hasText: 'Compras (' }).locator('summary').click();
@@ -365,7 +364,7 @@ try {
   await foto(C, 'sesiones-coach');
   // El cliente NO puede borrar una sesión usada; Génesis la anula y la restaura
   if (await K.locator('[aria-label^="Borrar la sesión"]').count()) problemas.push('El cliente todavía ve la ✕ para borrar sesiones');
-  const borra = await K.evaluate(() => S.db.doc(BASE()).update({ ses: { ...S.perfil.ses, log: [] } }).then(() => 'pasó', e => e.code));
+  const borra = await K.evaluate(() => S.db.doc('acceso/' + S.me).update({ sesLog: [] }).then(() => 'pasó', e => e.code));
   if (borra !== 'permission-denied') problemas.push('El cliente pudo borrar sesiones usadas: ' + borra);
   await C.getByRole('button', { name: 'Anular', exact: true }).click();
   await C.getByRole('button', { name: '¿Seguro? Toca otra vez' }).click();
@@ -381,7 +380,7 @@ try {
   const est = await K.evaluate(() => S.comp[0]?.estado);
   if (est !== 'aprobado') problemas.push('El comprobante no quedó confirmado: ' + est);
   // Lo que el coach había anotado antes (versión anterior) cuenta como confirmado
-  await C.evaluate(() => S.db.doc('acceso/' + window.__ana).set({ sesCompradas: 5, sesLog: [{ id: 'x1', t: 1760000000000 }] }, { merge: true }));
+  await C.evaluate(() => S.db.doc('acceso/' + window.__ana).set({ sesCompradas: 5, sesLog: firebase.firestore.FieldValue.arrayUnion({ id: 'x1', t: 1760000000000 }) }, { merge: true }));
   await K.waitForFunction(() => { const s = sesDe(S.perfil, S.acceso); return s.comp === 17 && s.rest === 15; }, null, { timeout: 15000 });
   // Génesis ajusta la compra de 12 a 10 (solo le pagaron 10) y luego la anula
   await C.evaluate(() => { cerrarHoja(); abrirCliente(window.__ana); });
