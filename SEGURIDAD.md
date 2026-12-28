@@ -10,7 +10,7 @@ Esta guía explica cómo están protegidos y los pasos que hay que hacer **una v
 | Entrenos, récords, rutinas asignadas, chat | ✅ | ✅ | ❌ | ❌ |
 | Medidas y fotos **compartidas** | ✅ | ✅ | ❌ | ❌ |
 | Medidas, fotos y rutinas **privadas** | ✅ | ❌ | ❌ | ❌ |
-| Sesiones compradas y usadas | ✅ (las compra y descuenta) | solo ver | ❌ | ❌ |
+| Sesiones compradas y usadas | ✅ (las compra y ve cuántas usó) | ✅ (confirma el pago, las marca y las anula) | ❌ | ❌ |
 | Acceso (suspendido o eliminado) | solo ver | ✅ | ❌ | ❌ |
 | Plantillas de rutinas del coach | ❌ | ✅ | ❌ | ❌ |
 | Comprobantes de pago SINPE | ✅ (los adjunta) | ✅ (los revisa) | ❌ | ❌ |
@@ -22,7 +22,7 @@ Esta guía explica cómo están protegidos y los pasos que hay que hacer **una v
 Además:
 - Nadie puede hacerse pasar por el coach ni escribir mensajes a nombre de otra persona.
 - Los mensajes no se pueden editar después de enviados.
-- El cliente registra él mismo sus compras de sesiones y cada sesión que usa; el coach no las puede cambiar, solo verlas. Un cliente no puede marcar su propio comprobante como revisado.
+- El cliente registra sus compras de sesiones; el coach confirma el pago, marca cada sesión usada y puede anularla. El cliente no puede cambiar lo que marcó el coach ni la fecha en que vence su paquete. Un cliente no puede marcar su propio comprobante como revisado.
 - En los retos nadie puede inscribir a otra persona ni publicar más que su nombre y su número.
 - Un cliente eliminado ya no puede escribir en su ficha.
 - Las fotos solo se aceptan como imagen guardada dentro de Genefit (no enlaces externos).
