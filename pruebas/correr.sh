@@ -9,11 +9,11 @@ cd "$AQUI"
 SITIO="$(mktemp -d)"
 cp -r "$RAIZ"/{index.html,ganancias.html,icons,manifest.webmanifest,sw.js,anim3d.js,vendor} "$SITIO"/
 for PAGINA in index.html ganancias.html; do python3 - "$SITIO/$PAGINA" <<'PY'
-import sys; p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+import re, sys; p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 a = "S.auth=firebase.auth();S.db=firebase.firestore();"
 assert a in s, 'no encontré la conexión a Firebase en ' + p
 s = s.replace(a, a + "S.auth.useEmulator('http://127.0.0.1:9099');S.db.settings({experimentalForceLongPolling:true,experimentalAutoDetectLongPolling:false,merge:true});S.db.useEmulator('127.0.0.1',8080);")
-s = s.replace("const AVISOS_URL='';", "const AVISOS_URL='https://script.google.com/prueba';")
+s = re.sub(r"const AVISOS_URL='[^']*'", "const AVISOS_URL='https://script.google.com/prueba'", s) # las pruebas nunca mandan correos
 s = s.replace("</head>", "<style>.firebase-emulator-warning{display:none!important}</style></head>")
 s = s.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080")
 open(p, 'w', encoding='utf-8').write(s)

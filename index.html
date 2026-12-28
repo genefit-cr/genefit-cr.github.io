@@ -1314,7 +1314,7 @@ function cardAvisosCoach(){const perm='Notification' in window?Notification.perm
     ${perm==='default'?`<button class="btn sm primary" style="margin-top:8px" onclick="pedirNotif()">Activar notificaciones</button>`:''}</div></div></details>`}
 async function pedirNotif(){try{await Notification.requestPermission()}catch(e){}render()}
 /* No es secreto: ese programa comprueba la sesión de quien avisa y solo le escribe a la coach. Vacío = apagado. */
-const AVISOS_URL='';
+const AVISOS_URL='https://script.google.com/macros/s/AKfycbymMddxMKlt6dj3lQ0VTVpBoZJXkySymb0QIz_pZ8zCUNUBgnpMttwJjCYZRVwYVIZI2A/exec';
 async function avisarCoach(tipo){if(!AVISOS_URL||S.esOwner||!S.auth?.currentUser)return;
   // Si no hay señal, el aviso queda guardado y sale cuando vuelva.
   try{const sesion=await S.auth.currentUser.getIdToken();await fetch(AVISOS_URL,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({tipo,sesion})})}
