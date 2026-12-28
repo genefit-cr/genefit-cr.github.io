@@ -1,7 +1,8 @@
 # Animaciones 3D de ejercicios
 
-Videos e imágenes de [free-exercise-3d](https://github.com/webmatehq/free-exercise-3d) (versión fb5cf3e),
-publicados como dominio público (CC0 1.0): se pueden usar gratis, también en proyectos comerciales y sin dar crédito.
+Son propias de Genefit. El cuerpo sale de [MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2), publicado como
+dominio público (CC0): se puede usar gratis y sin dar crédito. Las posturas, los movimientos, las pesas y las máquinas se
+hicieron para Genefit con Blender.
 
-Cada ejercicio tiene un video (`.mp4`) y una imagen fija (`.webp`). La lista que une cada ejercicio de Genefit con
-su animación es `ANIM3D`, en `index.html`. Los ejercicios que no están en esa lista siguen mostrando su foto.
+Cada ejercicio de la lista (`LISTA`, en `index.html`) tiene un video (`.mp4`) y una imagen fija (`.webp`) con el mismo id.
+Los ejercicios que no están en la lista siguen mostrando su foto en las rutinas viejas.
