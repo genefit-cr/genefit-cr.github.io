@@ -26,6 +26,10 @@ cat > firebase.json <<JSON
 {"firestore":{"rules":"firestore.rules"},
  "emulators":{"firestore":{"port":8080,"host":"127.0.0.1"},"auth":{"port":9099,"host":"127.0.0.1"},"ui":{"enabled":false},"hub":{"host":"127.0.0.1"},"logging":{"host":"127.0.0.1"}}}
 JSON
-npx firebase emulators:exec --only firestore,auth --project genefit-test \
-  "node reglas.test.mjs firestore.rules && node ganancias.test.mjs && node correo.test.mjs && node avisos.test.mjs && node app.test.mjs" 2>&1 \
-  | grep -vE "MetadataLookup|trace-warnings|^i  |^⚠|^✔|GrpcConnection|^\s*$|for '(create|update|delete|get|list)'|No matching allow|PERMISSION_DENIED"
+# Cada recorrido empieza con la base vacía: si no, el coach de una prueba estorba en la siguiente.
+correr() { npx firebase emulators:exec --only firestore,auth --project genefit-test "$1" 2>&1 \
+  | grep -vE "MetadataLookup|trace-warnings|^i  |^⚠|^✔|GrpcConnection|^\s*$|for '(create|update|delete|get|list)'|No matching allow|PERMISSION_DENIED"; return "${PIPESTATUS[0]}"; }
+FALLO=0
+for PRUEBA in "${@:-reglas.test.mjs firestore.rules}" ; do correr "node $PRUEBA" || FALLO=1; done
+if [ $# -eq 0 ]; then for PRUEBA in ganancias correo avisos app cliente sesiones; do correr "node $PRUEBA.test.mjs" || FALLO=1; done; fi
+exit $FALLO
