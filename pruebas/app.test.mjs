@@ -214,6 +214,23 @@ try {
   await ver(C, 'Empuje');
   await C.getByRole('tab', { name: 'Cuerpo' }).click();
   await ver(C, 'no comparte sus medidas');
+  // Evaluación con pliegues: la suma y la edad dan el % de grasa (Jackson-Pollock y Siri)
+  const cuentas = await C.evaluate(() => [
+    grasaPliegues('m', 30, { pecho: 10, abdomen: 20, muslo: 15 }), grasaPliegues('f', 30, { triceps: 20, suprailiaco: 15, muslo: 25 }),
+    grasaPliegues('m', 16, { pecho: 10, abdomen: 20, muslo: 15 }), grasaPliegues('m', 30, { pecho: 10, abdomen: 20 }), grasaPliegues('m', 30, { pecho: 1, abdomen: 20, muslo: 15 })]);
+  if (JSON.stringify(cuentas) !== JSON.stringify([13.6, 24.1, null, null, null])) problemas.push('Cálculo de pliegues mal: ' + JSON.stringify(cuentas));
+  await C.getByRole('button', { name: '+ Registrar' }).click();
+  const sx = await C.locator('#ev-sx [aria-checked="true"]').innerText(); if (!/Mujer/.test(sx)) problemas.push('La evaluación no tomó el sexo del perfil: ' + sx);
+  if (await C.inputValue('#ev-edad') !== '30') problemas.push('La evaluación no tomó la edad de la ficha');
+  await C.fill('#ev-peso', '62'); await C.fill('#ev-pl-triceps', '20'); await C.fill('#ev-pl-suprailiaco', '15'); await C.fill('#ev-pl-muslo', '25');
+  await ver(C, 'Grasa estimada');
+  if (await C.inputValue('#ev-grasa') !== '24.1') problemas.push('No se puso sola la grasa: ' + await C.inputValue('#ev-grasa'));
+  await C.fill('#ev-grasa', '25'); await C.fill('#ev-pl-muslo', '26');
+  if (await C.inputValue('#ev-grasa') !== '25') problemas.push('El cálculo borró la grasa escrita a mano');
+  await C.fill('#ev-grasa', ''); await C.fill('#ev-pl-muslo', '25');
+  if (await C.inputValue('#ev-grasa') !== '24.1') problemas.push('Al borrar la grasa a mano no volvió el cálculo');
+  await foto(C, 'evaluacion-pliegues');
+  await C.click('#ev-ok'); await ver(C, 'Pliegues: Tríceps 20 mm');
   await C.getByRole('tab', { name: 'Resumen' }).click();
   await foto(C, 'detalle-cliente');
   await C.evaluate(() => { const c = S.clientes.find(x => x.alias === 'Ana Pérez'); abrirChat(c.id); });
