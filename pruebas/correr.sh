@@ -9,10 +9,11 @@ cd "$AQUI"
 SITIO="$(mktemp -d)"
 cp -r "$RAIZ"/{index.html,ganancias.html,icons,manifest.webmanifest,sw.js,anim3d.js,vendor,ejercicios3d} "$SITIO"/
 for PAGINA in index.html ganancias.html; do python3 - "$SITIO/$PAGINA" <<'PY'
-import sys; p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+import re, sys; p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 a = "S.auth=firebase.auth();S.db=firebase.firestore();"
 assert a in s, 'no encontré la conexión a Firebase en ' + p
 s = s.replace(a, a + "S.auth.useEmulator('http://127.0.0.1:9099');S.db.settings({experimentalForceLongPolling:true,experimentalAutoDetectLongPolling:false,merge:true});S.db.useEmulator('127.0.0.1',8080);")
+s = re.sub(r"const AVISOS_URL='[^']*'", "const AVISOS_URL='https://script.google.com/prueba'", s) # las pruebas nunca mandan correos
 s = s.replace("</head>", "<style>.firebase-emulator-warning{display:none!important}</style></head>")
 s = s.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080")
 open(p, 'w', encoding='utf-8').write(s)
@@ -30,5 +31,5 @@ correr() { npx firebase emulators:exec --only firestore,auth --project genefit-t
   | grep -vE "MetadataLookup|trace-warnings|^i  |^⚠|^✔|GrpcConnection|^\s*$|for '(create|update|delete|get|list)'|No matching allow|PERMISSION_DENIED"; return "${PIPESTATUS[0]}"; }
 FALLO=0
 for PRUEBA in "${@:-reglas.test.mjs firestore.rules}" ; do correr "node $PRUEBA" || FALLO=1; done
-if [ $# -eq 0 ]; then for PRUEBA in ganancias app cliente; do correr "node $PRUEBA.test.mjs" || FALLO=1; done; fi
+if [ $# -eq 0 ]; then for PRUEBA in ganancias correo avisos app cliente sesiones; do correr "node $PRUEBA.test.mjs" || FALLO=1; done; fi
 exit $FALLO
