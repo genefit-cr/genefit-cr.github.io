@@ -96,11 +96,13 @@ try {
   await ver(K, 'Empuje');
   await K.getByRole('button', { name: 'Empezar' }).first().click();
   await ver(K, 'Agregar serie');
-  // Ficha del ejercicio: por ahora muestra las fotos (3D apagado)
+  // Ficha del ejercicio: video 3D si hay animación; si no, las fotos
   await K.evaluate(() => abrirFicha(S.ses.ejercicios[0].nombre));
   await ver(K, 'Cómo se hace');
   if (await K.locator('#v3d').count()) problemas.push('La ficha no debía mostrar el 3D');
-  if (!(await K.locator('#ficha .foto').count())) problemas.push('La ficha no muestra las fotos');
+  if (!(await K.locator('#ficha .foto video').count())) problemas.push('La ficha no muestra la animación 3D');
+  await K.evaluate(() => abrirFicha('Abdominal 3/4'));
+  if (await K.locator('#ficha .foto img').count() !== 2) problemas.push('Un ejercicio sin animación debe mostrar sus fotos');
   await K.evaluate(() => cerrarFicha());
   // Etapa 2: tipo de serie, RPE, superserie
   await K.evaluate(() => menuSerie(0, 0));
