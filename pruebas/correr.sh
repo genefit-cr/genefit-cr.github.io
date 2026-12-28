@@ -13,6 +13,7 @@ import sys; p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 a = "S.auth=firebase.auth();S.db=firebase.firestore();"
 assert a in s, 'no encontré la conexión a Firebase en ' + p
 s = s.replace(a, a + "S.auth.useEmulator('http://127.0.0.1:9099');S.db.settings({experimentalForceLongPolling:true,experimentalAutoDetectLongPolling:false,merge:true});S.db.useEmulator('127.0.0.1',8080);")
+s = s.replace("const AVISOS_URL='';", "const AVISOS_URL='https://script.google.com/prueba';")
 s = s.replace("</head>", "<style>.firebase-emulator-warning{display:none!important}</style></head>")
 s = s.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080")
 open(p, 'w', encoding='utf-8').write(s)
@@ -26,5 +27,5 @@ cat > firebase.json <<JSON
  "emulators":{"firestore":{"port":8080,"host":"127.0.0.1"},"auth":{"port":9099,"host":"127.0.0.1"},"ui":{"enabled":false},"hub":{"host":"127.0.0.1"},"logging":{"host":"127.0.0.1"}}}
 JSON
 npx firebase emulators:exec --only firestore,auth --project genefit-test \
-  "node reglas.test.mjs firestore.rules && node ganancias.test.mjs && node avisos.test.mjs && node app.test.mjs" 2>&1 \
+  "node reglas.test.mjs firestore.rules && node ganancias.test.mjs && node correo.test.mjs && node avisos.test.mjs && node app.test.mjs" 2>&1 \
   | grep -vE "MetadataLookup|trace-warnings|^i  |^⚠|^✔|GrpcConnection|^\s*$|for '(create|update|delete|get|list)'|No matching allow|PERMISSION_DENIED"
