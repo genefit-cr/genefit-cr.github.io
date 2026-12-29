@@ -220,9 +220,9 @@ try {
   await C.getByRole('button', { name: '+ Registrar' }).click();
   const sx = await C.locator('#ev-sx [aria-checked="true"]').innerText(); if (!/Mujer/.test(sx)) problemas.push('La evaluación no tomó el sexo del perfil: ' + sx);
   if (await C.inputValue('#ev-edad') !== '30') problemas.push('La evaluación no tomó la edad de la ficha');
-  if (await C.locator('#ev-brazo').count()) problemas.push('La evaluación pide brazo y bíceps, que son lo mismo');
+  if (await C.locator('#ev-brazo, #ev-pierna, #ev-ci-triceps').count()) problemas.push('La evaluación pide medidas repetidas');
   await C.fill('#ev-peso', '62');
-  for (const [k, v] of [['triceps', '28'], ['subescapular', '84'], ['biceps', '27.5'], ['cresta', '850'], ['abdominal', '82'], ['muslo', '54']]) await C.fill('#ev-ci-' + k, v);
+  for (const [k, v] of [['subescapular', '84'], ['biceps', '27.5'], ['cresta', '850'], ['abdominal', '82'], ['muslo', '54']]) await C.fill('#ev-ci-' + k, v);
   await ver(C, 'falta la estatura');
   await C.click('#ev-ok'); await ver(C, 'Revisa cresta ilíaca');
   await C.fill('#ev-ci-cresta', '85'); await C.fill('#ev-estatura', '165');
@@ -236,12 +236,12 @@ try {
   await C.waitForTimeout(3500); await foto(C, 'evaluacion-cinta');
   await C.click('#ev-ok'); await C.locator('#ev-ok').waitFor({ state: 'detached' });
   const card = (await C.locator('section.card', { hasText: 'Evaluaciones de' }).innerText()).replace(/\s+/g, ' ');
-  if (!/Tríceps 28 cm Subescapular 84 cm Bíceps 27,5 cm Cresta ilíaca 85 cm Abdominal 82 cm Muslo anterior 54 cm Estatura 165 cm/.test(card) || /pliegue| mm/i.test(card)) problemas.push('Las medidas guardadas se ven mal: ' + card);
+  if (/Pecho|Tríceps|Pierna|Brazo/.test(card) || !/Subescapular 84 cm Bíceps 27,5 cm Cresta ilíaca 85 cm Abdominal 82 cm Muslo anterior 54 cm Estatura 165 cm/.test(card) || /pliegue| mm/i.test(card)) problemas.push('Las medidas guardadas se ven mal: ' + card);
   await C.getByRole('button', { name: '+ Registrar' }).click();
   if (await C.inputValue('#ev-estatura') !== '165') problemas.push('No recordó la estatura');
   await C.evaluate(() => cerrarHoja());
-  const viejo = await C.evaluate(() => medidasEval({ brazo: 28 }, { brazo: 27 }).map(m => m.join('|')).join());
-  if (viejo !== 'Bíceps|28|cm|27') problemas.push('Se perdió el brazo de las evaluaciones viejas: ' + viejo);
+  const viejo = await C.evaluate(() => [medidasEval({ brazo: 28, pierna: 50 }, { brazo: 27, pierna: 51 }), medidasEval({ brazo: 28, cinta: { triceps: 29, muslo: 54 } })].map(L => L.map(m => m.join('|')).join()).join(' / '));
+  if (viejo !== 'Bíceps|28|cm|27,Muslo anterior|50|cm|51 / Tríceps|29|cm|,Bíceps|28|cm|,Muslo anterior|54|cm|') problemas.push('Se perdieron medidas de las evaluaciones viejas: ' + viejo);
   await foto(C, 'evaluacion-guardada');
   await C.getByRole('tab', { name: 'Resumen' }).click();
   await foto(C, 'detalle-cliente');
