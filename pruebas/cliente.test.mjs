@@ -42,6 +42,7 @@ try {
   igual('Borrador de la ficha', await K.evaluate(() => [S.fichaD.edad, S.fichaD.nivel, S.fichaD.les]), ['34', 'Principiante', ['Rodilla']]);
   await K.locator('[data-v="Nunca he entrenado"]').click(); await K.locator('[data-f="exp"][data-v="Ninguna"]').click(); await K.locator('[data-f="pat"][data-v="Presión alta"]').click(); await K.check('#f-acepto'); await K.click('#f-btn');
   // Cancelar la compra y comprar otra vez
+  await ver(K, 'Génesis ya puede ver tu ficha'); await K.waitForTimeout(500); // al terminar de guardar la ficha la pantalla se vuelve a dibujar
   await K.getByRole('button', { name: 'Cancelar esta compra' }).click(); await foto(K, '2-cancelar');
   await K.getByRole('button', { name: 'Toca otra vez para cancelarla' }).click(); await ver(K, 'Compra cancelada');
   await C.waitForFunction(() => { const c = S.clientes.find(x => x.alias === 'Laura'); return c && !sesCli(c).pend && c.ultMsg?.texto.startsWith('Cancelé mi compra'); });
@@ -72,7 +73,7 @@ try {
   // Peso por error: avisa, y el récord se corrige al editar y al borrar
   const rec = () => K.evaluate(() => S.recs.find(r => r.nombre === 'Extensión de pierna')?.kg ?? null);
   igual('Récord inicial', await rec(), 40);
-  const entrena = async kg => { await K.evaluate(kg => { iniciar('asig', S.asig[0].id); setSet(0, 0, 'kg', kg); marcar(0, 0); S.ses.descFin = 0; abrirTerminar(); }, kg); };
+  const entrena = async kg => { await K.evaluate(kg => { S.acceso = { ...S.acceso, extra: Date.now() }; iniciar('asig', S.asig[0].id); setSet(0, 0, 'kg', kg); marcar(0, 0); S.ses.descFin = 0; abrirTerminar(); }, kg); };
   await entrena(4000); igual('Peso imposible', await K.evaluate(() => S.ses.ejercicios[0].sets[0].kg < 1000), true);
   await K.evaluate(() => { S.ses = null; guardarSes(); cerrarHoja(); });
   await entrena(400); await ver(K, '¿Es correcto?'); await foto(K, '8-peso-raro'); await K.click('#btnGuardar');
@@ -87,7 +88,7 @@ try {
   console.log('Búsqueda:', JSON.stringify(B)); igual('Búsqueda sin sentido', B.zzzzz, 0); for (const [q, n] of Object.entries(B)) if (q !== 'zzzzz' && !n) mal.push('Buscar «' + q + '» no da nada');
   await K.evaluate(() => irA('ejercicios')); await K.fill('#q', 'lagartijas'); await K.waitForTimeout(200); if (!/lexion/.test(await K.innerText('#libres'))) mal.push('La lista no muestra flexiones');
   // Por vencer y vencido
-  const vence = t => C.evaluate(t => S.db.doc('acceso/' + L).set({ pagoHasta: Date.now() + t }, { merge: true }), t);
+  const vence = t => C.evaluate(t => S.db.doc('acceso/' + L).set({ extra: Date.now(), pagoHasta: Date.now() + t }, { merge: true }), t);
   await K.evaluate(() => { document.activeElement?.blur(); irA('hoy'); }); await vence(2.5 * 864e5); await ver(K, 'Vence en 3 días'); await ver(K, 'Renovar plan'); await foto(K, '9-por-vencer');
   // «Empezar» queda a la vista en un teléfono corto aunque el plan esté por vencer
   const tam = K.viewportSize(); await K.setViewportSize({ width: 390, height: 664 }); await K.evaluate(() => scrollTo(0, 0));
@@ -95,15 +96,15 @@ try {
   await K.setViewportSize(tam);
   // El peso sale de lo último que levantó, no del peso más alto de la rutina
   const pesos = await K.evaluate(() => { const H = S.hist, A = S.asig, hist = r => [{ fecha: Date.now(), detalle: [{ nombre: 'Curl femoral acostado', sets: [{ kg: 27.5, reps: r }] }] }];
-    const con = (r, nombre) => { S.hist = hist(r); S.asig = [{ id: 'x', nombre: 'X', ejercicios: [{ nombre, series: 1, reps: 12, kg: 35 }] }]; iniciar('asig', 'x'); const e = S.ses.ejercicios[0]; S.ses = null; return [e.sets[0].kg, e.sug?.txt || '']; };
+    const con = (r, nombre) => { S.hist = hist(r); S.acceso = { ...S.acceso, extra: Date.now() }; S.asig = [{ id: 'x', nombre: 'X', ejercicios: [{ nombre, series: 1, reps: 12, kg: 35 }] }]; iniciar('asig', 'x'); const e = S.ses.ejercicios[0]; S.ses = null; return [e.sets[0].kg, e.sug?.txt || '']; };
     const res = [con(12, 'Curl femoral acostado'), con(9, 'Curl femoral acostado'), con(12, 'Remo con barra')]; S.hist = H; S.asig = A; guardarSes(); S.vista = null; render(); return res; });
   igual('Peso sugerido', pesos, [[30, 'Sube 2,5 kg: la vez pasada hiciste 12 reps. Tu rutina dice 35 kg'], [27.5, 'Mantén 27,5 kg y busca llegar a 12 reps. Tu rutina dice 35 kg'], [35, '']]);
-  await K.evaluate(() => iniciar('asig', S.asig[0].id)); await vence(-864e5); await K.waitForFunction(() => restringido() === 'vencido');
+  await K.evaluate(() => { S.acceso = { ...S.acceso, extra: Date.now() }; iniciar('asig', S.asig[0].id); }); await vence(-864e5); await K.waitForFunction(() => restringido() === 'vencido');
   await ver(K, 'Agregar serie'); await K.evaluate(() => minimizar()); await ver(K, 'Terminar mi entreno en curso');
   await K.evaluate(() => { S.ses = null; guardarSes(); render(); });
   igual('Pestañas con plan vencido', await K.locator('#nav button').allInnerTexts(), ['Hoy', 'Progreso', 'Coach']); await foto(K, '10-vencido');
   await K.locator('#nav button', { hasText: 'Progreso' }).click(); await ver(K, 'Récords personales'); await foto(K, '11-vencido-progreso');
-  await K.evaluate(() => iniciar('asig', S.asig[0].id)); igual('Entrena sin plan', await K.evaluate(() => !!S.ses), false);
+  await K.evaluate(() => { S.acceso = { ...S.acceso, extra: Date.now() }; iniciar('asig', S.asig[0].id); }); igual('Entrena sin plan', await K.evaluate(() => !!S.ses), false);
   await K.locator('#nav button', { hasText: 'Coach' }).click(); await ver(K, 'Mensajes'); if (await K.getByRole('button', { name: 'Empezar' }).count()) mal.push('Coach deja empezar con plan vencido');
 } catch (e) { mal.push('FALLÓ el recorrido: ' + e.message.split('\n').slice(0, 3).join(' | ')); let i = 0; for (const p of b.contexts().flatMap(c => c.pages())) await p.screenshot({ path: `${OUT}/cliente-fallo-${i++}.png` }).catch(() => {}); }
 console.log(mal.length ? 'PROBLEMAS (cliente):\n' + mal.join('\n') : 'Cliente OK');
