@@ -31,16 +31,19 @@ try {
   const C = await nueva('coach'); await cuenta(C, 'Génesis', 'coach@genefit.test'); await C.getByText('Soy el coach').click(); await ver(C, 'Mis clientes');
   await C.evaluate(() => cargarEjemplos());
   const K = await nueva('laura'); await cuenta(K, 'Laura', 'laura@genefit.test');
-  await boton(K, 'Comprar sesiones').click(); await boton(K, '1').click(); await ver(K, 'Las que no uses en ese mes se vencen'); await K.fill('#cp-c', '2'); await K.locator('#cp-c').blur(); await foto(K, '1-comprar');
+  await boton(K, 'Comprar sesiones').click(); await boton(K, '1').click(); await ver(K, 'Las que no uses a tiempo se vencen'); await K.fill('#cp-c', '2'); await K.locator('#cp-c').blur(); await foto(K, '1-comprar');
   await boton(K, 'Comprar 2 sesiones').click();
   await K.fill('#f-edad', '34'); for (const [f, v] of [['tiempo', '1 a 3 años'], ['nivel', 'Intermedio'], ['exp', 'Pesas o gimnasio'], ['pat', 'Ninguna'], ['les', 'Ninguna']]) await K.locator(`[data-f="${f}"][data-v="${v}"]`).click();
   await K.check('#f-acepto'); await K.click('#f-btn'); await ver(K, 'Cancelar esta compra');
   // Al aceptar el pago corre 1 mes
   await C.waitForFunction(() => { const c = S.clientes.find(x => x.alias === 'Laura'); if (!c || !sesCli(c).pend) return false; window.L = c.id; return true; });
   await C.evaluate(() => { const [p] = S.plantillas; const { id, orden, ...d } = p; return S.db.doc(`clientes/${L}/asignadas/a1`).set({ ...d, fecha: Date.now() }); });
-  await C.evaluate(() => abrirCliente(L)); await ver(C, 'tiene 1 mes para usarlas'); await boton(C, 'Aceptar pago').click(); await ver(C, 'Pago confirmado: 2 sesiones');
+  await C.evaluate(() => abrirCliente(L)); await ver(C, '¿Qué cubre este pago?');
+  await boton(C, 'Aceptar pago').click(); await ver(C, 'Elige qué días entrena por semana'); await C.getByRole('radio', { name: 'Una quincena' }).click(); await ver(C, await C.evaluate(() => fechaLarga(finQuincena(Date.now()))));
+  for (const d of await C.evaluate(() => NOMDIA)) await boton(C, d).click(); await C.waitForTimeout(3000); await C.evaluate(() => [...document.querySelectorAll('#view button')].find(b => b.textContent === 'Aceptar pago').scrollIntoView({ block: 'end' })); await C.evaluate(() => scrollBy(0, 110)); await foto(C, '3-confirmar'); await boton(C, 'Aceptar pago').click(); await ver(C, 'Pago confirmado: 2 sesiones');
+  igual('Quincena', await C.evaluate(async () => { const x = (await S.db.doc('acceso/' + L).get()).data(), v = Object.values(x.sesAprob)[0]; return [v.per, v.v, x.dias]; }), ['quin', await C.evaluate(() => finQuincena(Date.now())), [0, 1, 2, 3, 4, 5, 6]]);
   await K.waitForFunction(() => sesDe(S.perfil, S.acceso).rest === 2 && S.asig.length);
-  igual('Vence en 1 mes', await K.evaluate(() => sesDe(S.perfil, S.acceso).vence), await K.evaluate(() => ({ t: unMesDespues(Date.now()), n: 2 })));
+  igual('Vence en una quincena', await K.evaluate(() => sesDe(S.perfil, S.acceso).vence), await K.evaluate(() => ({ t: finQuincena(Date.now()), n: 2 })));
   igual('Mensaje de la compra', /Tienes hasta el .* para usarlas/.test(await K.evaluate(() => S.perfil.ultMsg.texto)), true);
   await K.evaluate(() => { ls.set('gf-saludo-' + S.me, true); irA('hoy'); }); await ver(K, 'Vencen el');
   // Quien tiene sesiones abre su rutina directo, y entrenar no descuenta nada por sí solo
