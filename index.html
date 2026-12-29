@@ -769,7 +769,7 @@ async function guardarFicha(ev){ev.preventDefault();const D=S.fichaD,er=$('#f-er
   const falta=!(edad>=12&&edad<=99)?'Escribe tu edad.':!D.tiempo?'Elige cuánto tiempo tienes de entrenar.':!D.nivel?'Elige tu nivel.':!D.exp.length?'Marca qué has entrenado antes (o «Ninguna»).':!D.pat.length?'Marca si tienes alguna condición de salud (o «Ninguna»).':!D.les.length?'Marca si tienes lesiones (o «Ninguna»).':!D.acepto?'Para seguir, marca la casilla de autorización.':'';
   if(falta){er.textContent=falta;return}
   const sin=c=>D[c].includes('Ninguna');
-  const ficha={edad,tiempo:D.tiempo,nivel:D.nivel,exp:D.exp,pat:D.pat,patNota:sin('pat')?'':D.patNota.trim().slice(0,300),les:D.les,lesNota:sin('les')?'':D.lesNota.trim().slice(0,300),fecha:Date.now(),acepto:S.perfil?.ficha?.acepto||Date.now()};
+  const ficha={edad,tiempo:D.tiempo,nivel:D.nivel,exp:D.exp,pat:D.pat,patNota:sin('pat')?'':D.patNota.trim().slice(0,300),les:D.les,lesNota:sin('les')?'':D.lesNota.trim().slice(0,300),fecha:Date.now(),acepto:S.perfil?.ficha?.acepto||Date.now(),...(S.perfil?.ficha?.meta?{meta:S.perfil.ficha.meta}:{})};
   b.disabled=true;
   const ed=!!S.perfil?.ficha;
   if(await escribir(()=>S.db.doc(BASE()).update({ficha}),ed?'Ficha actualizada':`¡Gracias! ${ENTRENA.corto} ya puede ver tu ficha`)){borrarBorrador();S.editFicha=false;S.fichaD=null;scrollTo(0,0)}else b.disabled=false}
@@ -784,7 +784,7 @@ function fichaFilas(f){const alerta=(a)=>a?.length&&!a.includes('Ninguna');
    <div class="list-row" style="align-items:flex-start"><span class="small">Lesiones</span><span style="text-align:right;${alerta(f.les)?'color:var(--warn);font-weight:700':''}">${listaFicha(f.les,f.lesNota)}</span></div>`}
 function verPolitica(){abrirHoja(`<div class="row between"><h2>Tu privacidad</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div><div class="body" style="font-size:15px;line-height:1.5">
   <p>Genefit es la app de entrenamiento de ${ENTRENA.corto}, tu coach. Ella es la responsable de tus datos.</p>
-  <p><b>Qué se guarda:</b> tu cuenta (correo, nombre, sexo), tu ficha (edad, experiencia, salud y lesiones), tus entrenos y récords, medidas y fotos si las registras, sesiones y comprobantes de pago, el chat con tu coach y la calificación que le des.</p>
+  <p><b>Qué se guarda:</b> tu cuenta (correo, nombre, sexo), tu ficha (edad, experiencia, salud, lesiones y tu meta), tus entrenos y récords, medidas y fotos si las registras, sesiones y comprobantes de pago, el chat con tu coach y la calificación que le des.</p>
   <p><b>Para qué:</b> solo para entrenarte y llevar tu cuenta. No se venden ni se comparten con otras empresas, ni se usan para publicidad.</p>
   <p><b>Quién los ve:</b> tú y ${ENTRENA.corto}. Otros clientes no ven nada tuyo, salvo tu nombre y tu marca si te unes a un reto. La calificación que le des a tu coach solo cuenta para el promedio, que sí ven todos. Tus medidas y fotos privadas las ves solo tú.</p>
   <p><b>Dónde:</b> en Firebase, el servicio de bases de datos de Google, en servidores de Estados Unidos, con conexión cifrada y reglas que deciden quién ve cada dato.</p>
@@ -855,6 +855,7 @@ function vHoy(){const H=S.hist,nom=(S.perfil?.alias||S.meName||'').split(' ')[0]
     if(r.nota)h+=`<section class="card pNota"><img src="${ENTRENA.foto}" alt=""><div><span class="small">${ENTRENA.corto} te dice</span><p>${esc(r.nota)}</p></div></section>`}
   else if(!r)h+=`<section class="card"><h2>Génesis aún no te asigna rutina</h2><span class="small">Mientras tanto puedes entrenar por tu cuenta.</span>${S.ses?'':`<button class="btn primary go" onclick="iniciar('libre')">${IC.play} Entrenamiento libre</button>`}</section>`;
   if(H.length)h+=sec('Tu semana',`<button onclick="irA('progreso')">Ver progreso</button>`)+semana(H);
+  h+=tarjetaMeta();
   if(r)h+=sec('Ejercicios de hoy',`<span>${exs.length}</span>`)+filasEj(exs);
   if(H.length)h+=sec('Músculos trabajados')+bloqueMus(H,7,'Esta semana te falta','En los últimos 7 días no has entrenado.');
   const u=[...S.recs].sort((a,b)=>b.fecha-a.fecha||b.kg-a.kg)[0];
@@ -1193,6 +1194,70 @@ async function guardarRutina(){const d=S.draft;if(!d.nombre.trim())return toast(
 async function borrarRutina(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para eliminar';return}
   if(await escribir(()=>S.db.collection(colRut()).doc(S.edit.id).delete(),'Rutina eliminada'))salirEditor()}
 
+/* ================= Meta personal ================= */
+/* Una por cliente, dentro de su ficha (ficha.meta), para que la vea Génesis sin tocar las reglas.
+   El avance no se guarda: sale de sus medidas, evaluaciones y entrenos posteriores a la fecha en que la puso (t). */
+const TMETA={peso:'Peso corporal',fuerza:'Fuerza',semana:'Constancia'};
+const isoDia=t=>{const d=new Date(t);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const pesajes=(M,E)=>[...M||[],...E||[]].filter(x=>x.peso>0).sort((a,b)=>a.fecha-b.fecha);
+function metaAvance(m,H,P){const r=x=>Math.round(x*10)/10;
+  if(m.tipo==='semana'){const L=lunes(m.t),w={};H.forEach(h=>{const l=lunes(h.fecha);if(l>=L)w[l]=(w[l]||0)+1});const ok=Object.values(w).filter(n=>n>=m.valor).length;
+    return {p:Math.min(1,ok/m.sem),listo:ok>=m.sem,ok:Math.min(ok,m.sem),esta:w[lunes(Date.now())]||0,serie:[]}}
+  const V=m.tipo==='peso'?P.filter(x=>x.fecha>m.t).map(x=>x.peso):sesionesDe(H,m.ej).filter(x=>x.fecha>=m.t).map(x=>x.max),baja=m.valor<m.de;
+  const act=!V.length?m.de:m.tipo==='peso'?V.at(-1):Math.max(m.de,...V),listo=V.some(v=>baja?v<=m.valor:v>=m.valor);
+  return {p:listo?1:Math.max(0,Math.min(1,(act-m.de)/(m.valor-m.de))),listo,act:r(act),falta:r(Math.abs(m.valor-act)),serie:V.length?[m.de,...V]:[]}}
+const metaTitulo=m=>m.tipo==='peso'?`${m.valor<m.de?'Bajar':'Subir'} a ${fmt(m.valor)} kg`:m.tipo==='fuerza'?`Levantar ${fmt(m.valor)} kg`:`Entrenar ${m.valor} ${m.valor===1?'vez':'veces'} por semana`;
+function metaHTML(m,H,P,mia,comparte){const a=metaAvance(m,H,P),hoy=Date.now(),vencida=!a.listo&&m.hasta&&hoy>m.hasta,pc=Math.floor(a.p*100);
+  const sub=m.tipo==='fuerza'?esc(m.ej):m.tipo==='semana'?`Durante ${m.sem} semanas`:'Peso corporal',pasa=m.hasta?(hoy-m.t)/(m.hasta-m.t):0;
+  let pie='';
+  if(a.listo)pie=mia?'La cumpliste. ¡Felicidades!':'La cumplió.';
+  else if(vencida)pie=mia?`La fecha ya pasó y avanzaste un ${pc} %. Ajusta la fecha y sigue.`:`La fecha ya pasó. Avanzó un ${pc} %.`;
+  else if(m.tipo==='semana')pie=a.esta>=m.valor?'Esta semana ya está cumplida.':`Esta semana: ${a.esta} de ${m.valor} entrenos.`;
+  else if(!a.serie.length)pie=m.tipo==='peso'?(mia?'Registra tu peso en Progreso, en «Cuerpo», y aquí ves cuánto avanzas.':comparte?'Todavía no registra su peso desde que la puso.':'No comparte sus medidas. El avance se ve con tus evaluaciones.'):`Se actualiza cuando ${mia?'entrenes':'entrene'} este ejercicio.`;
+  else if(m.hasta&&hoy-m.t>7*DIA)pie=a.p>=pasa-.05?(mia?'Vas a buen ritmo para la fecha.':'Va a buen ritmo para la fecha.'):(mia?'Vas un poco atrás para la fecha.':'Va un poco atrás para la fecha.');
+  return `<section class="card meta"><div class="row between" style="align-items:flex-start"><div class="grow"><b style="font-size:19px;line-height:1.2;display:block">${metaTitulo(m)}</b><span class="small">${sub}${m.hasta?` · para el ${fechaLarga(m.hasta)}`:''}</span></div><span class="pBig num" style="font-size:32px;${a.listo?'color:var(--up)':''}">${pc}<i>%</i></span></div>
+   <div class="prog" style="height:10px" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}" aria-label="Avance de la meta"><i style="width:${pc}%"></i></div>
+   ${m.tipo==='semana'?`<div class="row between small"><span><b style="color:var(--fg)">${a.ok} de ${m.sem}</b> semanas cumplidas</span></div>`:`<div class="row between small num"><span>Inicio ${fmt(m.de)}</span><b style="color:var(--fg)">${mia?'Vas':'Va'} en ${fmt(a.act)} kg</b><span>${a.listo?'Cumplida':`Faltan ${fmt(a.falta)}`}</span></div>`}
+   ${a.serie.length>2?area(a.serie,330,70):''}
+   ${pie?`<span class="small" ${a.listo?'style="color:var(--up);font-weight:700"':''}>${pie}</span>`:''}
+   ${mia?(a.listo?`<button class="btn primary block" onclick="abrirMeta(true)">Poner otra meta</button>`:vencida?`<button class="btn ghost block" onclick="abrirMeta()">Ajustar mi meta</button>`:''):''}</section>`}
+function tarjetaMeta(){const f=S.perfil?.ficha;if(!f||S.esOwner)return'';
+  if(!f.meta)return sec('Tu meta')+`<button class="card" style="color:var(--fg);text-align:left;gap:6px" onclick="abrirMeta(true)"><b style="font-size:17px">Ponte una meta</b><span class="small">De peso, de fuerza o de constancia. La app mide tu avance y ${ENTRENA.corto} la ve para ajustar tu rutina.</span><b style="color:var(--accent)">Elegir mi meta</b></button>`;
+  return sec('Tu meta',`<button onclick="abrirMeta()">Cambiar</button>`)+metaHTML(f.meta,S.hist,pesajes(S.med,S.evals),true)}
+/* Ejercicios con peso: los que ya hizo (con su máximo) y los de sus rutinas. */
+function ejMeta(){const m=new Map();ejerciciosHechos(S.hist).forEach(e=>{const x=Math.max(0,...sesionesDe(S.hist,e.nombre).map(p=>p.max));if(x>0)m.set(e.nombre,x)});
+  S.asig.forEach(a=>(a.ejercicios||[]).forEach(e=>{if(!m.has(e.nombre)&&(e.modo||modoDe(e.nombre))==='kg'&&+e.kg>0)m.set(e.nombre,0)}));return m}
+function abrirMeta(nueva){const f=S.perfil.ficha,m=nueva?null:f.meta,u=pesajes(S.med,S.evals).at(-1),E=ejMeta();if(m?.ej&&!E.has(m.ej))E.set(m.ej,m.de);
+  const tipos=Object.keys(TMETA).filter(k=>(k!=='peso'||f.edad>=18)&&(k!=='fuerza'||E.size));
+  S.metaD={vieja:m,tipo:m?.tipo||tipos[0],tipos,E,ej:m?.ej||[...E.keys()][0]||'',valor:m?m.valor:'',de:m?.tipo==='peso'?m.de:u?.peso||'',vez:m?.tipo==='semana'?m.valor:3,sem:m?.sem||8,hasta:m?(m.hasta?isoDia(m.hasta):''):isoDia(Date.now()+84*DIA)};
+  hojaMeta()}
+function hojaMeta(){const D=S.metaD,chip=(k,v,l)=>`<button type="button" class="chip" aria-pressed="${D[k]===v}" onclick="S.metaD['${k}']=${typeof v==='number'?v:`'${v}'`};${k==='tipo'?"S.metaD.valor='';":''}hojaMeta()">${l}</button>`;
+  const num=(id,k,l,ph)=>`<div class="field"><label class="lbl" for="${id}">${l}</label><input class="input num" id="${id}" type="text" inputmode="decimal" maxlength="6" value="${esc(D[k])}" placeholder="${ph}" oninput="S.metaD.${k}=this.value"></div>`,mx=D.E.get(D.ej)||0;
+  abrirHoja(`<div class="row between"><h2>${D.vieja?'Cambiar mi meta':'Mi meta'}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
+   <form class="body" onsubmit="guardarMeta(event)" novalidate><span class="lbl">¿Qué quieres lograr?</span><div class="chips">${D.tipos.map(k=>chip('tipo',k,TMETA[k])).join('')}</div>
+   ${D.tipo==='peso'?`<div class="grid2">${num('mt-de','de','Peso al empezar (kg)','Ej: 64')}${num('mt-v','valor','Quiero llegar a (kg)','Ej: 60')}</div><span class="small">${ENTRENA.corto} ve tu meta y el peso con que empezaste, aunque no compartas tus medidas.</span>`
+    :D.tipo==='fuerza'?`<div class="field"><label class="lbl" for="mt-ej">Ejercicio</label><select class="input" id="mt-ej" onchange="S.metaD.ej=this.value;hojaMeta()">${[...D.E.keys()].map(n=>`<option ${n===D.ej?'selected':''}>${esc(n)}</option>`).join('')}</select></div>${mx?`<span class="small">Tu máximo hasta hoy: <b style="color:var(--fg)">${fmt(mx)} kg</b></span>`:''}${num('mt-v','valor','Quiero levantar (kg)',mx?'Ej: '+fmt(mx+5):'Ej: 40')}`
+    :`<span class="lbl">Entrenos por semana</span><div class="chips">${[2,3,4,5,6].map(n=>chip('vez',n,n)).join('')}</div><span class="lbl">¿Cuántas semanas?</span><div class="chips">${[4,8,12].map(n=>chip('sem',n,n)).join('')}</div><span class="small">Cuentan las semanas en que llegas a tus entrenos. Si una falla, sigues con las demás.</span>`}
+   ${D.tipo!=='semana'?`<div class="field"><label class="lbl" for="mt-h">Para cuándo (opcional)</label><input class="input" id="mt-h" type="date" min="${isoDia(Date.now()+DIA)}" value="${D.hasta}" onchange="S.metaD.hasta=this.value"></div>`:''}
+   <p class="err" id="mt-err" role="alert" style="color:var(--danger);margin:0"></p>
+   <button class="btn primary go">Guardar meta</button>${D.vieja?`<button type="button" class="btn danger block" onclick="borrarMeta(this)">Quitar mi meta</button>`:''}</form>`)}
+async function guardarMeta(ev){ev.preventDefault();const D=S.metaD,v=D.vieja,n=x=>Math.round(parseFloat(String(x).replace(',','.'))*10)/10||0,mal=t=>{$('#mt-err').textContent=t},valor=n(D.valor);let m={tipo:D.tipo,t:Date.now()};
+  const [a,b,c]=(D.hasta||'').split('-').map(Number),hasta=D.tipo!=='semana'&&D.hasta?finDia(new Date(a,b-1,c).getTime()):0;
+  if(D.tipo==='semana')Object.assign(m,{valor:D.vez,sem:D.sem});
+  else{if(hasta&&hasta<=finDia(Date.now()))return mal('Elige una fecha después de hoy.');
+    if(D.tipo==='peso'){const de=n(D.de),est=(S.evals||[]).find(e=>e.estatura)?.estatura;
+      if(!(de>=30&&de<=300))return mal('Escribe tu peso al empezar, en kilos.');if(!(valor>=30&&valor<=300))return mal('Escribe el peso al que quieres llegar, en kilos.');if(de===valor)return mal('La meta tiene que ser distinta de tu peso al empezar.');
+      if(valor<de&&est&&valor/(est/100)**2<18.5)return mal(`Ese peso queda por debajo de lo saludable para tu estatura. Háblalo con ${ENTRENA.corto}.`);
+      const ini=v?.tipo==='peso'&&v.de===de?v.t:m.t,sem=(de-valor);if(hasta&&sem>0&&hasta-ini<sem*7*DIA-DIA)return mal(`Es más de 1 kg por semana. Para bajar sin riesgo, elige del ${fechaLarga(ini+sem*7*DIA)} en adelante.`);
+      Object.assign(m,{valor,de})}
+    else{const mx=v?.tipo==='fuerza'&&v.ej===D.ej?v.de:D.E.get(D.ej)||0;if(!(valor>0&&valor<=1000))return mal('Escribe los kilos que quieres levantar.');if(valor<=(D.E.get(D.ej)||0))return mal(`Ya levantas ${fmt(D.E.get(D.ej))} kg. Elige un peso mayor.`);Object.assign(m,{valor,de:mx,ej:D.ej})}
+    if(hasta)m.hasta=hasta}
+  // Si solo se ajusta la misma meta, el avance ya logrado sigue contando.
+  if(v&&v.tipo===m.tipo&&v.ej===m.ej&&(m.tipo!=='peso'||v.de===m.de))m.t=v.t;
+  if(await escribir(()=>S.db.doc(BASE()).update({'ficha.meta':m}),'Meta guardada'))cerrarHoja()}
+async function borrarMeta(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para quitarla';return}
+  if(await escribir(()=>S.db.doc(BASE()).update({'ficha.meta':firebase.firestore.FieldValue.delete()}),'Meta quitada'))cerrarHoja()}
+
 /* ================= CLIENTE: Progreso ================= */
 const MED=[['peso','Peso','kg'],['grasa','Grasa','%'],['cintura','Cintura','cm'],['pecho','Pecho','cm'],['brazo','Brazo','cm'],['pierna','Pierna','cm']];
 function lineaPeso(M){const pts=M.filter(m=>m.peso!=null);if(pts.length<2)return'';
@@ -1312,12 +1377,12 @@ function musculos(H){const P=seriesPorGrupo(H,Date.now()-30*DIA);if(!P.length)re
   return `<div class="stack s8">${P.map(([g,n])=>`<div class="mrow"><span class="small" style="color:var(--fg)">${esc(g)}</span><span class="mb"><i style="width:${n/mx*100}%"></i></span><b class="num">${n}</b></div>`).join('')}</div>`}
 
 function progResumen(){const H=S.hist,n=S.per||12,w=porSemana(H,n),k=S.proVar||'volumen';const L=lunes(Date.now()),ini=L-(n-1)*7*DIA,HP=H.filter(h=>h.fecha>=ini),tot=w.reduce((a,s)=>a+s[k],0),prs=HP.reduce((a,h)=>a+(h.prs?.length||0),0),cerr=w.slice(0,-1),con=cerr.filter(s=>s.entrenos).length;
-  if(!H.length)return `<div class="empty">Cuando guardes tu primer entrenamiento, aquí ves tu avance: peso levantado, constancia, músculos y récords.</div>`;
+  if(!H.length)return `<div class="empty">Cuando guardes tu primer entrenamiento, aquí ves tu avance: peso levantado, constancia, músculos y récords.</div>`+tarjetaMeta();
   const U={volumen:['Peso','kg'],entrenos:['Entrenos','entrenos'],series:['Series','series']};
   let h=`<div class="pSeg">${[[4,'4 semanas'],[12,'12 semanas']].map(([x,l])=>`<button aria-pressed="${n===x}" onclick="S.per=${x};render()">${l}</button>`).join('')}</div>
    <section class="card"><div class="chips">${Object.entries(U).map(([x,[l]])=>`<button class="chip" aria-pressed="${k===x}" onclick="S.proVar='${x}';render()">${l}</button>`).join('')}</div><div><span class="small">${k==='volumen'?'Has levantado':'Has completado'}</span><div class="pBig num">${kg(tot)}<i>${U[k][1]}</i></div>${con?`<span class="small">Unos ${kg(cerr.reduce((a,s)=>a+s[k],0)/con)} por semana entrenada</span>`:''}</div>${con?`${area(cerr.map(s=>s[k]),330,130,{cero:1})}<div class="row between small"><span>${fecha(cerr[0].ini)}</span><span>Semana del ${fecha(cerr.at(-1).ini)}</span></div>`:'<span class="small">La gráfica aparece cuando termine tu primera semana.</span>'}</section>
    <div class="grid2">${[[HP.length,'entrenos'],[racha(),'semanas de racha'],[HP.length?Math.round(suma(HP,'min')/HP.length)+'<span class="u"> min</span>':'—','por entreno'],[prs,'récords']].map(([a,b])=>`<div class="tile"><span class="big num">${a}</span><span class="tiny">${b}</span></div>`).join('')}</div>`;
-  h+=sec('Tu constancia','<span>12 semanas</span>')+`<section class="card">${calor(H)}</section>`;
+  h+=tarjetaMeta()+sec('Tu constancia','<span>12 semanas</span>')+`<section class="card">${calor(H)}</section>`;
   const E=ejerciciosHechos(H).map(e=>({...e,P:sesionesDe(HP,e.nombre)})).filter(e=>e.P.length>1).sort((a,b)=>(b.P.at(-1).max/b.P[0].max)-(a.P.at(-1).max/a.P[0].max)).slice(0,5);
   if(E.length)h+=sec('Donde más has subido',`<button onclick="S.progTab='ejercicios';render()">Ver todos</button>`)+`<section class="card pEx">${E.map(e=>{const d=e.P.at(-1).max-e.P[0].max;return `<button onclick="abrirEj(${J(e.nombre)})"><span class="grow"><b class="t">${esc(e.nombre)}</b><span class="small num">${fmt(e.P[0].max)} a ${fmt(e.P.at(-1).max)} kg</span></span>${area(e.P.map(p=>p.max),74,36,{fijo:1})}<span class="r"><b class="num" ${d>0?'style="color:var(--up)"':''}>${d>0?'+':''}${fmt(d)}</b>kg</span></button>`}).join('')}</section>`;
   h+=sec('Músculos trabajados')+bloqueMus(H,30,'Este mes te falta');
@@ -1897,8 +1962,8 @@ function vClienteDet(){const d=S.det,c=S.clientes.find(x=>x.id===d.id)||{id:d.id
    <div class="tabs" role="tablist" style="grid-template-columns:repeat(3,minmax(0,1fr))">${DTABS.map(([x,l])=>`<button class="chip" role="tab" aria-selected="${tab===x}" aria-pressed="${tab===x}" onclick="S.detTab='${x}';render()">${l}</button>`).join('')}</div>`;
   h+=({resumen:detResumen,progreso:detProgreso,cuerpo:detCuerpo}[tab]||detResumen)(d,c,n);
   return h+'</div>'}
-function detResumen(d,c,n){const dl=dolorDe(c),a=accesoDe(d.id),H=d.hist;
-  let h=H.length?sec('Su semana')+semana(H)+sec('Constancia','<span>12 semanas</span>')+`<section class="card">${calor(H,true)}</section>`+sec('Músculos trabajados')+bloqueMus(H,30,'Este mes le falta','No entrenó en los últimos 30 días.')+sec('Ficha y rutinas'):'';
+function detResumen(d,c,n){const dl=dolorDe(c),a=accesoDe(d.id),H=d.hist,mt=d.id!==S.me&&c.ficha?.meta;
+  let h=(mt?sec('Su meta')+metaHTML(mt,H,pesajes(d.med,d.evals),false,c.compartir):'')+(H.length?sec('Su semana')+semana(H)+sec('Constancia','<span>12 semanas</span>')+`<section class="card">${calor(H,true)}</section>`+sec('Músculos trabajados')+bloqueMus(H,30,'Este mes le falta','No entrenó en los últimos 30 días.')+sec('Ficha y rutinas'):'');
   h+=d.id!==S.me?(c.ficha?`<section class="card"><div class="row between"><b>Ficha inicial</b><span class="small">${hace(c.ficha.fecha)}</span></div>${fichaFilas(c.ficha)}</section>`:`<section class="card"><b>Ficha inicial</b><span class="small">Todavía no llena su ficha. Se le pide al entrar a Genefit.</span></section>`):'';
   {const q=(S.resenas||[]).find(x=>x.id===d.id);if(q)h+=`<section class="card"><b>Cómo te calificó</b>${resenaHTML(q)}</section>`}
   h+=dl?`<section class="card line" style="border-color:var(--danger)"><div class="row between"><b>Reporta dolor</b><span class="small">${hace(dl.fecha)}</span></div><div style="max-width:240px;margin:0 auto;width:100%">${mapaMusculos([],{color:m=>dl.z[m]?COLD[dl.z[m]]:'var(--m-off)'})}</div><span class="small" style="color:var(--fg)">${esc(zonasTxt(dl.z))}</span>${dl.nota?`<span class="small">«${esc(dl.nota)}»</span>`:''}<span class="small">En sus entrenos le marcamos los ejercicios que cargan esas zonas y le damos alternativas.</span></section>`:'';
