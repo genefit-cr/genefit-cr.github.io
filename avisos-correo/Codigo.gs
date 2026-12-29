@@ -2,6 +2,7 @@
    (se ejecuta como: yo; acceso: cualquier persona).
    La página avisa qué pasó y manda la sesión del cliente. Aquí se comprueba con Firebase quién es
    y se le escribe a la coach.
+   Tope: MAX_DIA correos al día entre todos, para que nadie llene el buzón.
    Propiedad del script: DESTINOS = correos que reciben, separados por coma. */
 const BASE = 'https://firestore.googleapis.com/v1/projects/genefit-1a52a/databases/(default)/documents/';
 // Qué se escribe y cada cuántos segundos puede repetirse por cliente.
@@ -11,6 +12,8 @@ const AVISOS = {
   entreno: ['terminó su entreno', 20 * 60],
   compra: ['hizo una compra. Confirma el pago en Genefit', 5 * 60],
 };
+
+const MAX_DIA = 60;
 
 function doPost(e) {
   try { avisar(JSON.parse(e.postData.contents)); } catch (err) { console.warn(String(err)); }
@@ -30,6 +33,7 @@ function avisar(d) {
   candado.waitLock(10000);
   try {
     if (cache.get(d.tipo + uid)) return;
+    if (!hayCupo()) return;
     enviar(nombre + ' ' + aviso[0]);
     cache.put(d.tipo + uid, '1', aviso[1]);
     if (d.tipo === 'registro') cache.put('ingreso' + uid, '1', AVISOS.ingreso[1]); // recién registrado: un solo aviso
@@ -42,7 +46,16 @@ function uidDe(sesion) {
   return String(j.user_id || j.sub || '');
 }
 
-function limpio(n) { return String(n || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Un cliente'; }
+// Cuenta los correos de hoy.
+function hayCupo() {
+  const p = PropertiesService.getScriptProperties(), hoy = new Date().toISOString().slice(0, 10), [dia, n] = (p.getProperty('CUPO') || '').split('|');
+  const van = dia === hoy ? +n || 0 : 0;
+  if (van >= MAX_DIA) return false;
+  p.setProperty('CUPO', hoy + '|' + (van + 1)); return true;
+}
+
+// Solo letras, números y espacios: así el nombre no puede traer un enlace.
+function limpio(n) { return String(n || '').replace(/[^\p{L}\p{N}'’ -]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Un cliente'; }
 
 function enviar(texto) {
   MailApp.sendEmail({ to: PropertiesService.getScriptProperties().getProperty('DESTINOS'), name: 'Genefit', subject: texto,

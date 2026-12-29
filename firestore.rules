@@ -27,6 +27,8 @@ service cloud.firestore {
     function texto(v, max) { return v is string && v.size() <= max; }
     function numero(v) { return v is number && v >= 0; }
     function datos() { return request.resource.data; }
+    // Un campo opcional que, si viene, tiene que ser número (o vacío).
+    function num(m, k) { return !(k in m) || m[k] == null || m[k] is number; }
     function cambia() { return datos().diff(resource.data).affectedKeys(); }
 
     // ---------- Quién es el coach ----------
@@ -92,12 +94,17 @@ service cloud.firestore {
           || (resource != null && resource.data.get('ultMsg', null) == datos().ultMsg)
           || (datos().ultMsg.de == request.auth.uid && texto(datos().ultMsg.texto, 500));
       }
+      // Los números del resumen que ve el coach en su lista.
+      function resumenValido() {
+        return num(datos(), 'ultimo') && num(datos(), 'ultMin') && num(datos(), 'ultPRs') && num(datos(), 'ultVol')
+          && (!('tend' in datos()) || (datos().tend is map && num(datos().tend, 'ses30') && num(datos().tend, 'prs30')));
+      }
       allow read: if soy(uid) || esCoach();
-      allow create: if soy(uid) && !eliminado(uid)
+      allow create: if soy(uid) && !eliminado(uid) && resumenValido()
         && datos().keys().hasOnly(camposCliente()) && texto(datos().alias, 40) && ultMsgValido() && sexoValido() && sesValida() && fichaValida();
       // Solo se revisan los campos que cambian, para no trabar fichas antiguas con campos viejos.
       allow update: if (soy(uid) && !eliminado(uid)
-          && cambia().hasOnly(camposCliente()) && texto(datos().get('alias', ''), 40) && ultMsgValido() && sexoValido() && sesValida() && sesSoloAgrega() && fichaValida())
+          && cambia().hasOnly(camposCliente()) && texto(datos().get('alias', ''), 40) && ultMsgValido() && sexoValido() && sesValida() && sesSoloAgrega() && fichaValida() && resumenValido())
         || (esCoach() && cambia().hasOnly(['ultMsg', 'compPend']) && ultMsgValido());
       allow delete: if esCoach();
 
@@ -105,12 +112,14 @@ service cloud.firestore {
       match /historial/{id} {
         allow read: if soy(uid) || esCoach();
         allow create, update: if soy(uid) && !eliminado(uid)
-          && texto(datos().get('titulo', ''), 80) && texto(datos().get('nota', ''), 300);
+          && texto(datos().get('titulo', ''), 80) && texto(datos().get('nota', ''), 300)
+          && num(datos(), 'fecha') && num(datos(), 'ini') && num(datos(), 'min') && num(datos(), 'series') && num(datos(), 'reps') && num(datos(), 'volumen');
         allow delete: if soy(uid) || esCoach();
       }
       match /records/{id} {
         allow read: if soy(uid) || esCoach();
-        allow create, update: if soy(uid) && !eliminado(uid) && texto(datos().nombre, 120);
+        allow create, update: if soy(uid) && !eliminado(uid) && texto(datos().nombre, 120)
+          && num(datos(), 'kg') && num(datos(), 'reps') && num(datos(), 'fecha');
         allow delete: if soy(uid) || esCoach();
       }
 
@@ -147,7 +156,7 @@ service cloud.firestore {
         allow create: if soy(uid) && !eliminado(uid) && datos().estado == 'pendiente'
           && datos().keys().hasOnly(['img', 'ref', 'monto', 'fecha', 'estado', 'cant'])
           && datos().img is string && datos().img.matches('^data:image/(jpeg|png|webp);base64,.*')
-          && datos().img.size() < 900000 && texto(datos().ref, 40) && numero(datos().monto) && numero(datos().fecha);
+          && datos().img.size() < 900000 && texto(datos().ref, 40) && numero(datos().monto) && numero(datos().fecha) && num(datos(), 'cant');
         allow update: if esCoach() && cambia().hasOnly(['estado', 'revisado'])
           && datos().estado in ['aprobado', 'rechazado'];
         allow delete: if esCoach();
@@ -187,6 +196,7 @@ service cloud.firestore {
       allow read: if soy(uid) || esCoach();
       allow create, update: if soy(uid) && !esCoach() && !eliminado(uid)
         && exists(/databases/$(database)/documents/clientes/$(uid))
+        && exists(rutaAcceso(uid)) // solo clientes que Génesis ya atendió: registrarse no alcanza para calificar
         && datos().keys().hasOnly(['alias', 'estrellas', 'asp', 'comentario', 'fecha'])
         && texto(datos().alias, 40) && nota(datos().estrellas) && texto(datos().comentario, 500) && numero(datos().fecha)
         && datos().asp is map && datos().asp.keys().hasOnly(['rutinas', 'explica', 'atencion', 'puntual'])
