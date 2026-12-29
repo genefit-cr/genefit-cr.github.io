@@ -479,13 +479,14 @@ const ENTRENA={nombre:'Génesis Garita',corto:'Génesis',foto:'icons/genesis-ret
    Para cambiar un video: subir el .mp4 (vertical 4:5, sin sonido, liviano) y cambiar aquí su ruta (v), nombre (n) y segundos en pantalla (seg). */
 const P_FOTO={n:'Génesis Garita',seg:2.8};
 const PORTADA=[P_FOTO,
-  {v:'portada/sentadilla.mp4',n:'Sentadilla',seg:2.4},
+  {v:'portada/sentadilla-normal.mp4',n:'Sentadilla',seg:2.1},
   {v:'portada/prensa.mp4',n:'Prensa de piernas',seg:2.4},
-  {v:'portada/sentadilla-hack.mp4',n:'Sentadilla hack',seg:2.4},
+  {v:'portada/sentadilla-pendulo.mp4',n:'Sentadilla péndulo',seg:2.4},
   {v:'portada/peso-muerto.mp4',n:'Peso muerto',seg:2.4},
   P_FOTO,
-  {v:'portada/zancada.mp4',n:'Zancada atrás',seg:2.4},
+  {v:'portada/sentadilla-salto.mp4',n:'Sentadilla con salto',seg:2.4},
   {v:'portada/zancada-smith.mp4',n:'Zancada en Smith',seg:2.1},
+  {v:'portada/zancada.mp4',n:'Zancada atrás',seg:2.4},
   {v:'portada/abduccion.mp4',n:'Abducción en polea',seg:2.4}];
 /* Foto vertical de Génesis (como en su afiche). t = ancho en px */
 const fotoCoach=(t=44)=>`<img class="fcoach" src="${ENTRENA.foto}" alt="${ENTRENA.nombre}" width="${t}" height="${Math.round(t*1.6)}" style="width:${t}px;height:${Math.round(t*1.6)}px">`;
