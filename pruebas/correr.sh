@@ -31,5 +31,5 @@ correr() { npx firebase emulators:exec --only firestore,auth --project genefit-t
   | grep -vE "MetadataLookup|trace-warnings|^i  |^⚠|^✔|GrpcConnection|^\s*$|for '(create|update|delete|get|list)'|No matching allow|PERMISSION_DENIED"; return "${PIPESTATUS[0]}"; }
 FALLO=0
 for PRUEBA in "${@:-reglas.test.mjs firestore.rules}" ; do correr "node $PRUEBA" || FALLO=1; done
-if [ $# -eq 0 ]; then for PRUEBA in ganancias correo avisos app cliente sesiones dias calificacion meta medallas; do correr "node $PRUEBA.test.mjs" || FALLO=1; done; fi
+if [ $# -eq 0 ]; then for PRUEBA in ganancias correo avisos app cliente sesiones dias calificacion meta medallas peso; do correr "node $PRUEBA.test.mjs" || FALLO=1; done; fi
 exit $FALLO
