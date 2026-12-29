@@ -214,6 +214,26 @@ try {
   await ver(C, 'Empuje');
   await C.getByRole('tab', { name: 'Cuerpo' }).click();
   await ver(C, 'no comparte sus medidas');
+  // Evaluación con los 6 pliegues: cuatro de ellos, el sexo y la edad dan el % de grasa (Durnin-Womersley y Siri)
+  const cuentas = await C.evaluate(() => {
+    const h = { triceps: 10, biceps: 5, subescapular: 15, cresta: 15 }, m = { triceps: 20, biceps: 8, subescapular: 15, cresta: 20 };
+    return [grasaPliegues('m', 30, h), grasaPliegues('f', 39, m), grasaPliegues('f', 17, m), grasaPliegues('m', 16, h), grasaPliegues(null, 30, h),
+      grasaPliegues('m', 30, { ...h, cresta: undefined }), grasaPliegues('m', 30, { ...h, biceps: 1 })];
+  });
+  if (JSON.stringify(cuentas) !== JSON.stringify([20.4, 31.2, 29.2, null, null, null, null])) problemas.push('Cálculo de pliegues mal: ' + JSON.stringify(cuentas));
+  await C.getByRole('button', { name: '+ Registrar' }).click();
+  const sx = await C.locator('#ev-sx [aria-checked="true"]').innerText(); if (!/Mujer/.test(sx)) problemas.push('La evaluación no tomó el sexo del perfil: ' + sx);
+  if (await C.inputValue('#ev-edad') !== '30') problemas.push('La evaluación no tomó la edad de la ficha');
+  await C.fill('#ev-peso', '62');
+  for (const [k, v] of [['triceps', '20'], ['subescapular', '15'], ['biceps', '8'], ['cresta', '20'], ['abdominal', '24'], ['muslo', '25']]) await C.fill('#ev-pl-' + k, v);
+  await ver(C, 'Grasa estimada');
+  if (await C.inputValue('#ev-grasa') !== '31.2') problemas.push('No se puso sola la grasa: ' + await C.inputValue('#ev-grasa'));
+  await C.fill('#ev-grasa', '25'); await C.fill('#ev-pl-cresta', '21');
+  if (await C.inputValue('#ev-grasa') !== '25') problemas.push('El cálculo borró la grasa escrita a mano');
+  await C.fill('#ev-grasa', ''); await C.fill('#ev-pl-cresta', '20');
+  if (await C.inputValue('#ev-grasa') !== '31.2') problemas.push('Al borrar la grasa a mano no volvió el cálculo');
+  await foto(C, 'evaluacion-pliegues');
+  await C.click('#ev-ok'); await ver(C, 'Pliegues: Tríceps 20 mm · Subescapular 15 mm · Bíceps 8 mm · Cresta ilíaca 20 mm · Abdominal 24 mm · Muslo anterior 25 mm');
   await C.getByRole('tab', { name: 'Resumen' }).click();
   await foto(C, 'detalle-cliente');
   await C.evaluate(() => { const c = S.clientes.find(x => x.alias === 'Ana Pérez'); abrirChat(c.id); });
