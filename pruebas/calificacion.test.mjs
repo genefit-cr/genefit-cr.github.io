@@ -56,6 +56,13 @@ try {
   await est('Calificación general', 2); await K.click('#rs-ok'); await C.waitForFunction(() => S.resenas.length === 1 && S.resenas[0].estrellas === 2);
   await K.getByRole('button', { name: 'Cambiar' }).click(); await K.getByRole('button', { name: 'Quitar mi calificación' }).click(); await K.getByRole('button', { name: 'Toca otra vez para quitarla' }).click();
   await ver(C, 'Todavía nadie te ha calificado');
+  // Los demás clientes ven solo el promedio, y desde 3 calificaciones
+  const N = await nueva('nadia'); await cuenta(N, 'Nadia', 'nadia@genefit.test'); await ver(N, 'Entrena con Génesis');
+  const otra = async (i, e) => { const id = '0x' + i; await fetch(`http://127.0.0.1:8080/v1/projects/genefit-1a52a/databases/(default)/documents/resenas?documentId=${id}`, { method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { alias: { stringValue: 'Prueba' }, estrellas: { integerValue: e }, asp: { mapValue: { fields: {} } }, comentario: { stringValue: 'secreto' }, fecha: { integerValue: 1 } } }) }); };
+  await otra(1, 5); await otra(2, 4); await C.waitForFunction(() => S.resenas.length === 2); await N.waitForTimeout(800); igual('Promedio con 2', await N.getByText(/calificaciones/).count(), 0);
+  await otra(3, 5); await ver(N, '3 calificaciones'); await ver(N, '4,7'); await foto(N, '4-cliente-nuevo'); igual('Cliente nuevo no lee las demás', await N.evaluate(() => S.db.collection('resenas').get().then(() => 'lee', e => e.code)), 'permission-denied');
+  await C.evaluate(() => S.db.doc('resenas/0x3').delete()); await N.getByText('3 calificaciones').waitFor({ state: 'detached' });
+  await C.evaluate(() => Promise.all([1, 2].map(i => S.db.doc('resenas/0x' + i).delete()))); await C.waitForFunction(() => S.resenas.length === 0);
   // Al eliminar a la clienta se borra también su calificación
   await boton.click(); await est('Calificación general', 5); await K.click('#rs-ok'); await C.waitForFunction(() => S.resenas.length === 1);
   await C.evaluate(async () => { abrirCliente(L); const x = document.createElement('button'); x.dataset.ok = 1; await eliminarCliente(L, x); });

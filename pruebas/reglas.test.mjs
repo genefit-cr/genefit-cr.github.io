@@ -143,6 +143,12 @@ await t('coach lista calificaciones', ok(coach.collection('resenas').get()));
 await t('coach NO cambia una calificación', no(coach.doc('resenas/bob').update({ estrellas: 5 })));
 await t('coach NO se califica', no(coach.doc('resenas/coach').set(cal)));
 await t('sin ficha NO califica', no(db('zoe').doc('resenas/zoe').set(cal)));
+await t('coach publica el promedio', ok(coach.doc('config/calificacion').set({ prom: 4.7, n: 3 })));
+await t('eve ve el promedio', ok(eve.doc('config/calificacion').get()));
+await t('anónimo NO ve el promedio', no(anon.doc('config/calificacion').get()));
+await t('bob NO cambia el promedio', no(bob.doc('config/calificacion').set({ prom: 1, n: 3 })));
+await t('promedio con pocas calificaciones', no(coach.doc('config/calificacion').set({ prom: 5, n: 2 })));
+await t('promedio con comentarios', no(coach.doc('config/calificacion').set({ prom: 5, n: 3, comentario: 'x' })));
 await t('bob quita su calificación', ok(bob.doc('resenas/bob').delete()));
 await t('eve califica', ok(eve.doc('resenas/eve').set({ ...cal, alias: 'Eve' })));
 

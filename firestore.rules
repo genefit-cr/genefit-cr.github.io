@@ -43,6 +43,14 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Promedio de las calificaciones: lo único de ellas que ven los clientes. Se publica desde 3 calificaciones.
+    match /config/calificacion {
+      allow read: if dentro();
+      allow create, update: if esCoach() && datos().keys().hasOnly(['prom', 'n'])
+        && datos().prom is number && datos().prom >= 1 && datos().prom <= 5 && datos().n is int && datos().n >= 3;
+      allow delete: if esCoach();
+    }
+
     // ---------- Mensualidades y acceso (solo las cambia el coach) ----------
     match /acceso/{uid} {
       allow read: if soy(uid) || esCoach();
@@ -171,7 +179,8 @@ service cloud.firestore {
 
     // ---------- Calificación de la entrenadora ----------
     // Una por cliente: él la pone, la cambia o la quita. La ve la cuenta del coach, que no puede escribirla ni cambiarla;
-    // solo borrarla, para poder eliminar los datos de un cliente. Los demás clientes no la ven.
+    // solo borrarla, para poder eliminar los datos de un cliente. Los demás clientes no la ven:
+    // solo ven el promedio, en config/calificacion.
     match /resenas/{uid} {
       function nota(v) { return v is int && v >= 1 && v <= 5; }
       function aspecto(k) { return !(k in datos().asp) || nota(datos().asp[k]); }

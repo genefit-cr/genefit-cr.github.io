@@ -490,17 +490,19 @@ function suscribirCliente(){
   sub('modo',S.db.collection(BASE()+'/comprobantes').orderBy('fecha','desc').limit(3),s=>S.comp=docs(s));
   S.evals=[];sub('modo',S.db.collection(BASE()+'/evaluaciones'),s=>S.evals=docs(s).sort((a,b)=>b.fecha-a.fecha),()=>{S.evals=[]});
   S.resena=undefined;if(!S.esOwner)sub('modo',S.db.doc('resenas/'+S.me),s=>{S.resena=s.exists?s.data():null},()=>{S.resena=undefined});
+  S.calif=null;sub('modo',S.db.doc('config/calificacion'),s=>{S.calif=s.exists?s.data():null},()=>{S.calif=null});
   suscribirRetos();
 }
 function crearSiFalta(){if(S.perfil!==null||S.acceso===undefined||S.acceso?.bloqueado||!S.meName||S.creando)return;S.creando=true;
   const base={alias:S.meName.slice(0,40),alta:Date.now(),compartir:false,v:2};
   // Si las reglas publicadas aún no conocen "sexo", se crea sin ese campo (el color queda guardado en el teléfono).
   S.db.doc(BASE()).set(S.sexoNuevo?{...base,sexo:S.sexoNuevo}:base).catch(e=>{if(S.sexoNuevo&&e?.code==='permission-denied')return S.db.doc(BASE()).set(base);throw e}).then(()=>{S.creando=false;avisarCoach('registro')},e=>{S.creando=false;console.warn(e)})}
-function suscribirCoach(){S.asigDe={};S.cliListos=S.accListos=false;
+function suscribirCoach(){S.resListas=false;S.asigDe={};S.cliListos=S.accListos=false;
   S.clientesIds=null;S.ultVistos=null;sub('modo',S.db.collection('clientes'),s=>{const antes=S.clientesIds;S.clientes=docs(s);S.cliListos=true;revisarNuevos(antes);revisarEntrenos();pedirSincPagos();cargarAsignadas()});
   sub('modo',S.db.collection('acceso'),s=>{S.accesos=docs(s);S.accListos=true;S.sinReglasAcceso=false;pedirSincPagos()},()=>{S.accesos=[];S.sinReglasAcceso=true});
   sub('modo',S.db.collection('plantillas'),s=>S.plantillas=docs(s).sort((a,b)=>(a.orden||0)-(b.orden||0)));
-  S.resenas=[];sub('modo',S.db.collection('resenas'),s=>{S.resenas=docs(s).sort((a,b)=>b.fecha-a.fecha);S.sinReglasResenas=false},()=>{S.resenas=[];S.sinReglasResenas=true});
+  S.resenas=[];sub('modo',S.db.collection('resenas'),s=>{S.resenas=docs(s).sort((a,b)=>b.fecha-a.fecha);S.sinReglasResenas=false;S.resListas=!s.metadata.fromCache&&!s.metadata.hasPendingWrites;publicarPromedio()},()=>{S.resenas=[];S.sinReglasResenas=true},{includeMetadataChanges:true});
+  S.calif=undefined;sub('modo',S.db.doc('config/calificacion'),s=>{S.calif=s.exists?s.data():null;publicarPromedio()},()=>{S.calif=undefined});
   suscribirRetos();
 }
 function cambiarModo(m){if(S.vista==='sesion'&&m==='coach'){S.vista=null}S.modo=m;ls.set('gf-modo',m);arrancarModo();render();scrollTo(0,0)}
@@ -729,7 +731,7 @@ function verPolitica(){abrirHoja(`<div class="row between"><h2>Tu privacidad</h2
   <p>Genefit es la app de entrenamiento de ${ENTRENA.corto}, tu coach. Ella es la responsable de tus datos.</p>
   <p><b>Qué se guarda:</b> tu cuenta (correo, nombre, sexo), tu ficha (edad, experiencia, salud y lesiones), tus entrenos y récords, medidas y fotos si las registras, sesiones y comprobantes de pago, el chat con tu coach y la calificación que le des.</p>
   <p><b>Para qué:</b> solo para entrenarte y llevar tu cuenta. No se venden ni se comparten con otras empresas, ni se usan para publicidad.</p>
-  <p><b>Quién los ve:</b> tú y ${ENTRENA.corto}. Otros clientes no ven nada tuyo, salvo tu nombre y tu marca si te unes a un reto. Tus medidas y fotos privadas las ves solo tú.</p>
+  <p><b>Quién los ve:</b> tú y ${ENTRENA.corto}. Otros clientes no ven nada tuyo, salvo tu nombre y tu marca si te unes a un reto. La calificación que le des a tu coach solo cuenta para el promedio, que sí ven todos. Tus medidas y fotos privadas las ves solo tú.</p>
   <p><b>Dónde:</b> en Firebase, el servicio de bases de datos de Google, en servidores de Estados Unidos, con conexión cifrada y reglas que deciden quién ve cada dato.</p>
   <p><b>Tus derechos (Ley 8968):</b> puedes pedir ver, corregir o borrar tus datos, o retirar tu autorización, escribiéndole a ${ENTRENA.corto}. No tiene costo. Si sientes que no se respetaron, puedes acudir a la PRODHAB.</p>
   <p><b>Cuánto tiempo:</b> mientras tengas cuenta. Si pides borrarla, se eliminan tus datos; solo se conserva el registro de tus pagos para las cuentas.</p></div>`)}
@@ -1705,7 +1707,7 @@ function abrirResena(){const q=S.resena;RES={e:q?.estrellas||0,asp:{...(q?.asp||
    <form class="body" onsubmit="guardarResena(event)"><div class="stack s8" style="text-align:center">${estrellasForm('e',RES.e)}<b id="rs-n" style="min-height:1.4em">${NOTA[RES.e]||'Toca las estrellas'}</b></div>
    <div><span class="fq">Evalúa cada parte</span> <span class="small">(opcional)</span>${Object.entries(ASPECTOS).map(([k,l])=>`<div class="list-row" style="padding:2px 0"><span>${l}</span>${estrellasForm(k,RES.asp[k]||0,'ch')}</div>`).join('')}</div>
    <div class="field"><label class="lbl" for="rs-c">Comentario (opcional)</label><textarea class="input" id="rs-c" maxlength="500" placeholder="¿Qué te gusta? ¿Qué podría mejorar?">${esc(q?.comentario||'')}</textarea></div>
-   <span class="small">La ven ${ENTRENA.corto} y quien administra Genefit, con tu nombre. Los demás clientes no la ven.</span>
+   <span class="small">La ven ${ENTRENA.corto} y quien administra Genefit, con tu nombre. Los demás clientes solo ven el promedio de todos, nunca tu nota ni tu comentario.</span>
    <span class="err" id="rs-err" role="alert"></span><button class="btn primary block" id="rs-ok">${q?'Guardar cambios':'Enviar calificación'}</button>
    ${q?'<button type="button" class="btn danger block" onclick="quitarResena(this)">Quitar mi calificación</button>':''}</form>`)}
 function ponerEstrella(k,n){if(k==='e'){RES.e=n;$('#rs-n').textContent=NOTA[n];$('#rs-err').textContent=''}
@@ -1719,6 +1721,14 @@ async function quitarResena(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='T
 /* Panel: promedio y comentarios */
 const promedio=L=>L.length?L.reduce((a,n)=>a+n,0)/L.length:0;
 const nCalif=n=>`${n} calificaci${n===1?'ón':'ones'}`;
+/* Lo único que ven los demás clientes: el promedio y cuántas son (config/calificacion). Lo calcula el panel del coach
+   con datos confirmados por el servidor. Con menos de RES_MIN no se publica: se sabría quién puso qué. */
+const RES_MIN=3;
+function publicarPromedio(){if(!S.esOwner||S.modo!=='coach'||!S.resListas||S.calif===undefined)return;
+  const L=S.resenas,n=L.length,prom=Math.round(promedio(L.map(q=>q.estrellas))*10)/10,ref=S.db.doc('config/calificacion');
+  if(n<RES_MIN){if(S.calif)ref.delete().catch(e=>console.warn(e));return}
+  if(S.calif?.n!==n||S.calif?.prom!==prom)ref.set({prom,n}).catch(e=>console.warn(e))}
+const promedioHTML=()=>S.calif?.n>=RES_MIN?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><b class="num">${fmt(S.calif.prom)}</b>${estrellas(S.calif.prom)}<span class="small">${nCalif(S.calif.n)}</span></div>`:'';
 const resNuevas=()=>(S.resenas||[]).filter(q=>q.fecha>ls.get('gf-resenas-visto',0)).length;
 function filaResenasCoach(){if(S.sinReglasResenas)return `<div class="notice">Para recibir calificaciones falta pegar las reglas nuevas de Firestore en la consola de Firebase.</div>`;
   const R=S.resenas||[],nv=resNuevas();
@@ -1727,6 +1737,7 @@ function filaResenasCoach(){if(S.sinReglasResenas)return `<div class="notice">Pa
 function verResenas(){const R=S.resenas||[];if(!R.length)return;const p=promedio(R.map(q=>q.estrellas));
   const asp=Object.entries(ASPECTOS).map(([k,l])=>[l,R.map(q=>q.asp?.[k]).filter(Boolean)]).filter(([,L])=>L.length);
   abrirHoja(`<div class="row between"><h2>Tu calificación</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div><div class="body">
+   <span class="small">${R.length<RES_MIN?`Tus clientes verán el promedio cuando haya ${RES_MIN} calificaciones.`:'Tus clientes solo ven el promedio. Los comentarios y los nombres los ves solo tú.'}</span>
    <div class="row" style="gap:18px"><div style="text-align:center;flex:none"><div class="big num" style="font-size:52px">${fmt(p)}</div>${estrellas(p)}<div class="small">${nCalif(R.length)}</div></div>
     <div class="grow stack" style="gap:6px">${[5,4,3,2,1].map(n=>{const c=R.filter(q=>q.estrellas===n).length;return `<div class="row" style="gap:8px"><span class="small num" style="width:10px">${n}</span><span class="mb grow"><i style="width:${c/R.length*100}%;background:var(--gold)"></i></span><span class="small num" style="width:20px;text-align:right">${c}</span></div>`}).join('')}</div></div>
    ${asp.length?`<div>${asp.map(([l,L])=>`<div class="list-row"><span>${l}</span><span class="row" style="gap:8px">${estrellas(promedio(L))}<b class="num" style="min-width:26px;text-align:right">${fmt(promedio(L))}</b></span></div>`).join('')}</div>`:''}
@@ -1734,7 +1745,7 @@ function verResenas(){const R=S.resenas||[];if(!R.length)return;const p=promedio
   ls.set('gf-resenas-visto',Date.now());render()}
 function vCoach(){
   marcarVisto(S.me);const nom=S.coachNombre||'Génesis';
-  return `<div class="stack" style="padding-top:12px"><div class="row" style="align-items:flex-end">${fotoCoach(96)}<div class="grow"><span class="small">Tu entrenadora · ${ENTRENA.titulo}</span><h1 style="font-size:26px">${esc(S.coachNombre||ENTRENA.nombre)}</h1></div></div>
+  return `<div class="stack" style="padding-top:12px"><div class="row" style="align-items:flex-end">${fotoCoach(96)}<div class="grow"><span class="small">Tu entrenadora · ${ENTRENA.titulo}</span><h1 style="font-size:26px">${esc(S.coachNombre||ENTRENA.nombre)}</h1>${promedioHTML()}</div></div>
    ${S.asig.length&&!restringido()?`<section class="card"><b>Rutinas que te asignó</b>${S.asig.map(a=>`<div class="list-row"><div class="grow"><b>${esc(a.nombre)}</b><div class="small">${(a.ejercicios||[]).length} ejercicios${a.dias?.length?' · '+a.dias.map(d=>NOMDIA[d]).join(', '):''}</div></div>${S.ses?'':`<button class="btn sm primary" onclick="iniciar('asig',${J(a.id)})">Empezar</button>`}</div>`).join('')}</section>`:''}
    ${tarjetaResena()}${tarjetaSesiones()}${tarjetaRetos()}
    <section class="card"><b>Mensajes</b>${hiloHTML(S.msgs)}${cajaMsg(S.me)}</section></div>`}
@@ -1938,7 +1949,7 @@ function vBloqueado(){const r=restringido(),a=S.acceso||{},nom=S.coachNombre||'G
    ${r!=='eliminado'&&S.perfil?`<section class="card"><b>Escríbele a ${esc(nom)}</b>${hiloHTML(S.msgs)}${cajaMsg(S.me)}</section>`:''}</div>`}
 function vElegirPlan(r){const a=S.acceso||{},nom=ENTRENA.corto,s=sesDe(S.perfil,a);
   const motivo=r==='vencido'?(s.vencio>Math.max(a.pagoHasta||0,s.ult?.t||0)?`Tu paquete de sesiones venció el ${fechaLarga(s.vencio)}.`:a.pagoHasta?`Tu plan venció el ${fechaLarga(a.pagoHasta)}.`:'Se te acabaron las sesiones.')+' Elige cómo seguir. Tu historial y tu progreso siguen guardados en «Progreso».':`Para empezar a entrenar, elige tu plan. Cuando ${nom} confirme el pago, se abren tus rutinas.${S.perfil?.ficha?'':' Después llenas una ficha corta para que las arme a tu medida.'}`;
-  let h=`<div class="stack" style="padding-top:22px"><div class="row" style="gap:14px">${fotoCoach(56)}<div><span class="eyebrow ac">${r==='vencido'?'Renueva tu plan':'Elige tu plan'}</span><div style="font-family:var(--display);font-weight:900;font-size:26px;line-height:1.05">Entrena con ${nom}</div></div></div>
+  let h=`<div class="stack" style="padding-top:22px"><div class="row" style="gap:14px">${fotoCoach(56)}<div><span class="eyebrow ac">${r==='vencido'?'Renueva tu plan':'Elige tu plan'}</span><div style="font-family:var(--display);font-weight:900;font-size:26px;line-height:1.05">Entrena con ${nom}</div>${promedioHTML()}</div></div>
    <p class="small" style="font-size:15px">${motivo}</p>${S.ses&&r==='vencido'?`<button class="btn primary go" onclick="abrirSesion()">${IC.play} Terminar mi entreno en curso</button>`:''}`;
   if(s.pend)h+=`<section class="card line" style="border-color:var(--gold);background:var(--gold-bg)"><b>${queCompra(s.pend)} · ${estadoCompra(s.pend)}</b><span class="small" style="color:var(--fg)">${esc(METODOS[s.pend.m]||'')} · ${fechaHora(s.pend.t)}<br>Te avisamos aquí cuando ${nom} lo confirme.</span>${btnCancelar(s.pend)}</section>`;
   else{h+=`<section class="card line"><div class="row between" style="align-items:baseline"><b style="font-size:18px">Sesiones con ${nom}</b><span style="white-space:nowrap"><b class="num" style="font-size:22px">${colones(PRECIO_SESION)}</b><span class="small"> c/u</span></span></div><span class="small">Entrenamientos presenciales. Compras de ${SES_MIN} a ${SES_MAX} y tienes 1 mes para usarlas.</span><button class="btn primary" onclick="abrirCompra('')">Comprar sesiones</button></section>`;
