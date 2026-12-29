@@ -402,6 +402,13 @@ details>summary::after{content:"";flex:none;width:9px;height:9px;margin-right:3p
 .lect.small,#calor-l{color:var(--muted);font-weight:500}.pSeg.min{background:var(--raise)}.pSeg.min button{min-height:40px}
 .busca{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868D98' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.500'/%3E%3Cpath d='m16 16 4.500 4.500'/%3E%3C/svg%3E")!important;background-repeat:no-repeat;background-position:14px 50%;background-size:20px;padding-left:44px}
 .planes{flex-direction:column}.planes .chip{display:flex;justify-content:space-between;align-items:center;gap:12px;border-radius:13px;min-height:54px;font-size:16px}.planes .chip[aria-pressed="true"]{color:var(--fg)}.planes .chip span{font-weight:600;white-space:nowrap}
+/* Medallas */
+.moneda{display:block;width:100%;max-width:92px;height:auto;margin:0 auto}.moneda text{font-family:var(--body);font-variant-numeric:tabular-nums}
+.medG{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 8px}.medG button{border:0;background:none;color:var(--fg);padding:0;display:flex;flex-direction:column;gap:8px;text-align:center;transition:transform .14s var(--sale)}.medG button:active{transform:scale(.96)}.medG b{font-size:14px;line-height:1.3;text-wrap:balance}.medG button:has(.no) b{color:var(--muted);font-weight:500}
+.medP{border:0;background:none;color:var(--fg);padding:0;text-align:left;display:flex;align-items:center;gap:16px;width:100%}.medP .moneda{width:76px;flex:none;margin:0}.medP b{display:block;font-size:17px;margin:1px 0 9px}.medP .prog+.small{display:block;margin-top:7px}.medG+.medP{border-top:1px solid var(--line);padding-top:16px}
+.medS{align-items:center;text-align:center}.medS .moneda{max-width:150px;width:150px;margin:6px auto 0}.medS .prog{width:100%}.medS>.btn{margin-top:8px}
+.medN{display:grid;gap:4px;justify-items:center;text-align:center;padding:4px 0 8px}.medN>div{display:flex;justify-content:center;gap:10px;margin-bottom:8px}.medN .moneda{width:104px;max-width:104px}.medN b{font-size:20px;letter-spacing:-.02em}
+@media (prefers-reduced-motion:no-preference){.moneda.gana{animation:gana .6s var(--sale) .15s both}.moneda.gana:nth-child(2){animation-delay:.28s}.moneda.gana:nth-child(3){animation-delay:.41s}@keyframes gana{0%{opacity:0;transform:scale(.4) rotate(-14deg)}65%{opacity:1;transform:scale(1.08) rotate(3deg)}}}
 /* Barra inferior, hojas, avisos y movimiento */
 #nav,body.coach #nav{background:rgba(12,13,16,.86);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid var(--line);padding-top:8px}#nav button{font-size:12px;font-weight:500;gap:4px;color:var(--dim);transition:color .16s}#nav button[aria-current="page"]{font-weight:600}#nav button[aria-current="page"]::before{display:none}#nav button[aria-current="page"] svg{color:var(--accent)}
 .sheet-bg{background:rgba(0,0,0,.62)}.sheet{background:#15171B;padding-top:24px;position:relative}.sheet::before{content:"";position:absolute;top:8px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#434954}
@@ -697,6 +704,7 @@ function render(){
   else if(S.vista==='sesion'&&S.ses){html=vSesion();nav=false;top=false}
   else if(S.vista==='editor'&&S.draft){html=vEditor();nav=false;top=false}
   else if(S.vista==='ej'&&S.ejSel){html=vEjercicio();nav=false;top=false}
+  else if(S.vista==='medallas'){html=vMedallas();nav=false;top=false}
   else if(S.vista==='dolor'&&S.modo==='cliente'&&S.perfil){html=vDolor();nav=false;top=false}
   else if(S.vista==='cliente'&&S.det){html=vClienteDet();nav=false;top=false}
   else if(S.vista==='chat'&&S.chat){html=vChat();nav=false;top=false}
@@ -907,10 +915,10 @@ async function guardarFicha(ev){ev.preventDefault();const D=S.fichaD,er=$('#f-er
   const falta=!(edad>=12&&edad<=99)?'Escribe tu edad.':!D.tiempo?'Elige cuánto tiempo tienes de entrenar.':!D.nivel?'Elige tu nivel.':!D.exp.length?'Marca qué has entrenado antes (o «Ninguna»).':!D.pat.length?'Marca si tienes alguna condición de salud (o «Ninguna»).':!D.les.length?'Marca si tienes lesiones (o «Ninguna»).':!D.acepto?'Para seguir, marca la casilla de autorización.':'';
   if(falta){er.textContent=falta;return}
   const sin=c=>D[c].includes('Ninguna');
-  const ficha={edad,tiempo:D.tiempo,nivel:D.nivel,exp:D.exp,pat:D.pat,patNota:sin('pat')?'':D.patNota.trim().slice(0,300),les:D.les,lesNota:sin('les')?'':D.lesNota.trim().slice(0,300),fecha:Date.now(),acepto:S.perfil?.ficha?.acepto||Date.now(),...(S.perfil?.ficha?.meta?{meta:S.perfil.ficha.meta}:{})};
+  const ficha={edad,tiempo:D.tiempo,nivel:D.nivel,exp:D.exp,pat:D.pat,patNota:sin('pat')?'':D.patNota.trim().slice(0,300),les:D.les,lesNota:sin('les')?'':D.lesNota.trim().slice(0,300),fecha:Date.now(),acepto:S.perfil?.ficha?.acepto||Date.now(),...(S.perfil?.ficha?.meta?{meta:S.perfil.ficha.meta}:{}),...(S.perfil?.ficha?.metas?{metas:S.perfil.ficha.metas}:{})};
   b.disabled=true;
   const ed=!!S.perfil?.ficha;
-  if(await escribir(()=>S.db.doc(BASE()).update({ficha}),ed?'Ficha actualizada':`¡Gracias! ${ENTRENA.corto} ya puede ver tu ficha`)){borrarBorrador();S.editFicha=false;S.fichaD=null;scrollTo(0,0)}else b.disabled=false}
+  if(await escribir(()=>S.db.doc(BASE()).update({ficha}),ed?'Ficha actualizada':`¡Gracias! ${ENTRENA.corto} ya puede ver tu ficha`)){borrarBorrador();S.editFicha=false;S.fichaD=null;render();scrollTo(0,0)}else b.disabled=false}
 function editarFicha(){fichaInicio();S.editFicha=true;render();scrollTo(0,0)}
 const listaFicha=(a,nota)=>a?.length?esc(a.join(', '))+(nota?` — «${esc(nota)}»`:''):'—';
 function fichaFilas(f){const alerta=(a)=>a?.length&&!a.includes('Ninguna');
@@ -993,7 +1001,7 @@ function vHoy(){const H=S.hist,nom=(S.perfil?.alias||S.meName||'').split(' ')[0]
     if(r.nota)h+=`<section class="card pNota"><img src="${ENTRENA.foto}" alt=""><div><span class="small">${ENTRENA.corto} te dice</span><p>${esc(r.nota)}</p></div></section>`}
   else if(!r)h+=`<section class="card"><h2>Génesis aún no te asigna rutina</h2><span class="small">Mientras tanto puedes entrenar por tu cuenta.</span>${S.ses?'':`<button class="btn primary go" onclick="iniciar('libre')">${IC.play} Entrenamiento libre</button>`}</section>`;
   if(H.length)h+=sec('Tu semana',`<button onclick="irA('progreso')">Ver progreso</button>`)+semana(H);
-  h+=tarjetaMeta();
+  h+=tarjetaMeta()+tarjetaProxima();
   if(r)h+=sec('Ejercicios de hoy',`<span>${exs.length}</span>`)+filasEj(exs);
   if(H.length)h+=sec('Músculos trabajados')+bloqueMus(H,7,'Esta semana te falta','En los últimos 7 días no has entrenado.');
   const u=[...S.recs].sort((a,b)=>b.fecha-a.fecha||b.kg-a.kg)[0];
@@ -1190,22 +1198,23 @@ async function guardarSesion(){
     const real=S.recs.find(r=>r.id===slug(e.nombre)),suyo=ed&&real?.fecha===f,rec=suyo?mejorDe(e.nombre,otros):real;if(suyo&&!(ef.length&&m.kg>0&&(!rec||m.kg>rec.kg)))recW.push([real.id,rec]);if(ef.length&&m.kg>0&&(!rec||m.kg>rec.kg)){prs.push(e.nombre);recW.push([slug(e.nombre),{nombre:e.nombre,kg:m.kg,reps:m.reps,fecha:f}])}});
   const min=ed?Math.max(1,Math.round(+($('#fmin')?.value)||s.editMin||1)):Math.max(1,Math.round((f-s.inicio)/60000)),id=ed||'w'+uid();
   if(ed){const estan=new Set(detalle.map(d=>d.nombre));for(const r of S.recs)if(r.fecha===f&&!estan.has(r.nombre))recW.push([r.id,mejorDe(r.nombre,otros)])}
+  const medAntes=ed?null:misMedallas();
   // Todo va en un solo envío: sin señal queda completo en el teléfono y sale solo cuando vuelve.
   const w=S.db.batch();w.set(S.db.doc(BASE()+'/historial/'+id),{titulo,rutina:s.rutina,fecha:f,min,series,reps,volumen:Math.round(vol),ejercicios,prs,nota,detalle});
   for(const [k,v] of recW)v?w.set(S.db.doc(BASE()+'/records/'+k),v):w.delete(S.db.doc(BASE()+'/records/'+k));
   if(!ed)w.update(S.db.doc(BASE()),{ultimo:f,ultTitulo:titulo,ultMin:min,ultPRs:prs.length,ultVol:Math.round(vol)});
-  let sinSenal=false;const envio=w.commit();
+  let sinSenal=false,nuevas=[];const envio=w.commit();
   const ok=await escribir(()=>Promise.race([envio,new Promise(r=>setTimeout(()=>{sinSenal=true;r()},navigator.onLine===false?600:4000))]));
   if(ok&&sinSenal)envio.catch(e=>{console.warn(e);if(!S.ses){S.ses=s;guardarSes();render()}mostrarFallo('No se pudo enviar tu entreno. Lo dejamos en curso para que lo guardes otra vez.')});
   if(!ok){const b=$('#btnGuardar');if(b)b.disabled=false;return}
-  {const H2=[{id,fecha:f,prs,detalle,series,volumen:Math.round(vol)},...S.hist.filter(h=>h.id!==id)];S.db.doc(BASE()).update({tend:tendencias(H2)}).catch(e=>console.warn('tend',e));actualizarRetos(H2)}
+  {const H2=[{id,fecha:f,prs,detalle,series,volumen:Math.round(vol)},...S.hist.filter(h=>h.id!==id)];S.db.doc(BASE()).update({tend:tendencias(H2)}).catch(e=>console.warn('tend',e));actualizarRetos(H2);if(medAntes)nuevas=medallasNuevas(medAntes,misMedallas(H2))}
   if(!ed)avisarCoach('entreno');
   cerrarHoja();S.ses=null;guardarSes();try{wake?.release()}catch(e){}wake=null;S.vista=null;
   const espera=S.guardaLocal?'Sin señal: quedó guardado en tu teléfono y se envía solo cuando vuelva.':'Sin señal: no cierres Genefit hasta que vuelva, para que se envíe.';
   if(ed){S.tab='progreso';S.progTab='historial';render();return toast(sinSenal?espera:'Cambios guardados')}
   S.tab='hoy';render();scrollTo(0,0);
   if(!sinSenal)toast(prs.length?`¡Guardado! ${prs.length} récord${prs.length>1?'s':''} nuevo${prs.length>1?'s':''}: ${prs.join(', ')}`:'¡Entrenamiento guardado! Génesis ya lo puede ver.');
-  abrirResumen({id,titulo,fecha:f,min,series,volumen:Math.round(vol),ejercicios,prs},sinSenal?espera:'')}
+  abrirResumen({id,titulo,fecha:f,min,series,volumen:Math.round(vol),ejercicios,prs},sinSenal?espera:'',nuevas)}
 
 /* ================= Editar, borrar y compartir entrenos guardados ================= */
 function editarEntreno(id){if(S.ses){abrirSesion();return toast('Termina o descarta primero el entreno en curso')}const h=S.hist.find(x=>x.id===id);if(!h)return;
@@ -1241,9 +1250,9 @@ async function imagenEntreno(h){try{await document.fonts?.ready}catch(e){}
   caja(0,H-150,W,150,0,'#17191E');x.fillStyle='#F2F3F0';x.font=`800 34px ${fB}`;x.fillText(`Entrenando con ${ENTRENA.nombre}`,80,H-82);
   x.fillStyle='#A7ADB6';x.font=`600 26px ${fB}`;x.fillText(location.host,80,H-40);
   return c}
-async function abrirResumen(h,aviso){const c=await imagenEntreno(h),url=c.toDataURL('image/jpeg',0.9);S.compartir={h,c};
+async function abrirResumen(h,aviso,N){const c=await imagenEntreno(h),url=c.toDataURL('image/jpeg',0.9);S.compartir={h,c};
   abrirHoja(`<div class="row between"><h2>¡Buen entreno!</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
-   <div class="body">${aviso?`<div class="notice" style="background:var(--warn-bg);color:var(--warn);font-weight:600">${aviso}</div>`:''}<img src="${url}" alt="Resumen del entreno ${esc(h.titulo||'')}" style="width:100%;border-radius:16px;display:block" id="resImg">
+   <div class="body">${aviso?`<div class="notice" style="background:var(--warn-bg);color:var(--warn);font-weight:600">${aviso}</div>`:''}${premioHTML(N)}<img src="${url}" alt="Resumen del entreno ${esc(h.titulo||'')}" style="width:100%;border-radius:16px;display:block" id="resImg">
    <span class="small">Compártelo en WhatsApp o Instagram, o guárdalo en tu teléfono.</span>
    <div class="grid2"><button class="btn primary" onclick="compartirImagen()">Compartir</button><button class="btn ghost" onclick="descargarImagen()">Guardar imagen</button></div>
    <button class="btn ghost block" onclick="cerrarHoja()">Listo</button></div>`)}
@@ -1339,11 +1348,11 @@ const TMETA={peso:'Peso corporal',fuerza:'Fuerza',semana:'Constancia'};
 const isoDia=t=>{const d=new Date(t);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const pesajes=(M,E)=>[...M||[],...E||[]].filter(x=>x.peso>0).sort((a,b)=>a.fecha-b.fecha);
 function metaAvance(m,H,P){const r=x=>Math.round(x*10)/10;
-  if(m.tipo==='semana'){const L=lunes(m.t),w={};H.forEach(h=>{const l=lunes(h.fecha);if(l>=L)w[l]=(w[l]||0)+1});const ok=Object.values(w).filter(n=>n>=m.valor).length;
-    return {p:Math.min(1,ok/m.sem),listo:ok>=m.sem,ok:Math.min(ok,m.sem),esta:w[lunes(Date.now())]||0,serie:[]}}
-  const V=m.tipo==='peso'?P.filter(x=>x.fecha>m.t).map(x=>x.peso):sesionesDe(H,m.ej).filter(x=>x.fecha>=m.t).map(x=>x.max),baja=m.valor<m.de;
-  const act=!V.length?m.de:m.tipo==='peso'?V.at(-1):Math.max(m.de,...V),listo=V.some(v=>baja?v<=m.valor:v>=m.valor);
-  return {p:listo?1:Math.max(0,Math.min(1,(act-m.de)/(m.valor-m.de))),listo,act:r(act),falta:r(Math.abs(m.valor-act)),serie:V.length?[m.de,...V]:[]}}
+  if(m.tipo==='semana'){const L=lunes(m.t),w={};let ok=0,en=0;[...H].sort((a,b)=>a.fecha-b.fecha).forEach(h=>{const l=lunes(h.fecha);if(l>=L&&(w[l]=(w[l]||0)+1)===m.valor&&++ok===m.sem)en=h.fecha});
+    return {p:Math.min(1,ok/m.sem),listo:ok>=m.sem,en,ok:Math.min(ok,m.sem),esta:w[lunes(Date.now())]||0,serie:[]}}
+  const F=m.tipo==='peso'?P.filter(x=>x.fecha>m.t).map(x=>[x.peso,x.fecha]):sesionesDe(H,m.ej).filter(x=>x.fecha>=m.t).map(x=>[x.max,x.fecha]),V=F.map(x=>x[0]),baja=m.valor<m.de;
+  const act=!V.length?m.de:m.tipo==='peso'?V.at(-1):Math.max(m.de,...V),cumple=F.find(([v])=>baja?v<=m.valor:v>=m.valor),listo=!!cumple;
+  return {p:listo?1:Math.max(0,Math.min(1,(act-m.de)/(m.valor-m.de))),listo,en:cumple?.[1]||0,act:r(act),falta:r(Math.abs(m.valor-act)),serie:V.length?[m.de,...V]:[]}}
 const metaTitulo=m=>m.tipo==='peso'?`${m.valor<m.de?'Bajar':'Subir'} a ${fmt(m.valor)} kg`:m.tipo==='fuerza'?`Levantar ${fmt(m.valor)} kg`:`Entrenar ${m.valor} ${m.valor===1?'vez':'veces'} por semana`;
 function metaHTML(m,H,P,mia,comparte){const a=metaAvance(m,H,P),hoy=Date.now(),vencida=!a.listo&&m.hasta&&hoy>m.hasta,pc=Math.floor(a.p*100);
   const sub=m.tipo==='fuerza'?esc(m.ej):m.tipo==='semana'?`Durante ${m.sem} semanas`:'Peso corporal',pasa=m.hasta?(hoy-m.t)/(m.hasta-m.t):0;
@@ -1379,6 +1388,9 @@ function hojaMeta(){const D=S.metaD,chip=(k,v,l)=>`<button type="button" class="
    ${D.tipo!=='semana'?`<div class="field"><label class="lbl" for="mt-h">Para cuándo (opcional)</label><input class="input" id="mt-h" type="date" min="${isoDia(Date.now()+DIA)}" value="${D.hasta}" onchange="S.metaD.hasta=this.value"></div>`:''}
    <p class="err" id="mt-err" role="alert" style="color:var(--danger);margin:0"></p>
    <button class="btn primary go">Guardar meta</button>${D.vieja?`<button type="button" class="btn danger block" onclick="borrarMeta(this)">Quitar mi meta</button>`:''}</form>`)}
+/* Una meta cumplida que se cambia o se quita queda anotada en ficha.metas: cuenta para las medallas. */
+function guardarCumplida(nueva){const f=S.perfil.ficha,v=f.meta,k=m=>[m.tipo,m.valor,m.de,m.ej,m.sem,m.t].join('|');if(!v||nueva&&k(nueva)===k(v))return{};const a=metaAvance(v,S.hist,pesajes(S.med,S.evals));
+  return a.listo?{'ficha.metas':[...f.metas||[],{tipo:v.tipo,valor:v.valor,...(v.ej?{ej:v.ej}:{}),fecha:a.en}].slice(-20)}:{}}
 async function guardarMeta(ev){ev.preventDefault();const D=S.metaD,v=D.vieja,n=x=>Math.round(parseFloat(String(x).replace(',','.'))*10)/10||0,mal=t=>{$('#mt-err').textContent=t},valor=n(D.valor);let m={tipo:D.tipo,t:Date.now()};
   const [a,b,c]=(D.hasta||'').split('-').map(Number),hasta=D.tipo!=='semana'&&D.hasta?finDia(new Date(a,b-1,c).getTime()):0;
   if(D.tipo==='semana')Object.assign(m,{valor:D.vez,sem:D.sem});
@@ -1392,9 +1404,9 @@ async function guardarMeta(ev){ev.preventDefault();const D=S.metaD,v=D.vieja,n=x
     if(hasta)m.hasta=hasta}
   // Si solo se ajusta la misma meta, el avance ya logrado sigue contando.
   if(v&&v.tipo===m.tipo&&v.ej===m.ej&&(m.tipo!=='peso'||v.de===m.de))m.t=v.t;
-  if(await escribir(()=>S.db.doc(BASE()).update({'ficha.meta':m}),'Meta guardada'))cerrarHoja()}
+  if(await escribir(()=>S.db.doc(BASE()).update({'ficha.meta':m,...guardarCumplida(m)}),'Meta guardada'))cerrarHoja()}
 async function borrarMeta(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para quitarla';return}
-  if(await escribir(()=>S.db.doc(BASE()).update({'ficha.meta':firebase.firestore.FieldValue.delete()}),'Meta quitada'))cerrarHoja()}
+  if(await escribir(()=>S.db.doc(BASE()).update({'ficha.meta':firebase.firestore.FieldValue.delete(),...guardarCumplida()}),'Meta quitada'))cerrarHoja()}
 
 /* ================= CLIENTE: Progreso ================= */
 const MED=[['peso','Peso','kg'],['grasa','Grasa','%'],['cintura','Cintura','cm'],['pecho','Pecho','cm'],['brazo','Brazo','cm'],['pierna','Pierna','cm']];
@@ -1406,6 +1418,65 @@ function lineaPeso(M){const pts=M.filter(m=>m.peso!=null);if(pts.length<2)return
     <path d="${d} L${X(l.fecha)},${H-24} L12,${H-24} Z" fill="var(--accent)" opacity=".14"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${X(l.fecha)}" cy="${Y(l.peso)}" r="5" fill="var(--accent)"/><text x="12" y="${H-6}">${fecha(t0)}</text><text x="${W-12}" y="${H-6}" text-anchor="end">${fecha(l.fecha)}</text>
     <text x="${Math.min(W-12,X(l.fecha))}" y="${Math.max(12,Y(l.peso)-10)}" text-anchor="end" style="fill:var(--fg);font-weight:700">${fmt(l.peso)} kg</text></svg></div>`}
+/* ================= Medallas ================= */
+/* No se guardan: salen de los entrenos y las metas, así las de antes también cuentan y corregir un entreno las corrige.
+   No hay medallas por bajar de peso ni por entrenar todos los días: premian la constancia, no el exceso. */
+const MEDS=[
+  {k:'ent',t:'Entrenos',d:'Cada entrenamiento guardado cuenta.',n:[1,10,25,50,100,200],u:['entreno','entrenos'],uno:'Primer entreno',i:'<path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/>'},
+  {k:'rac',t:'Constancia',d:'Semanas seguidas con al menos un entreno.',n:[4,8,12,26,52],u:['semana seguida','semanas seguidas'],i:'<path d="M12.500 2.500c.600 4.200 6 6.500 6 12a6.500 6.500 0 0 1-13 0c0-3.200 2-4.500 2.800-7.200 1.700.700 2.300 1.800 2.400 3.300 1.300-1.700 2-4.600 1.800-8.100z"/>'},
+  {k:'mar',t:'Marcas superadas',d:'Cada vez que levantas más que antes en un ejercicio.',dl:'Cada vez que levanta más que antes en un ejercicio.',n:[1,10,25,50,100],u:['marca superada','marcas superadas'],uno:'Primera marca superada',i:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'},
+  {k:'kg',t:'Kilos levantados',d:'La suma de todo el peso que has movido.',dl:'La suma de todo el peso que ha movido.',n:[1e3,1e4,5e4,1e5,25e4],u:['kilo','kilos'],i:'<path d="M8.500 9a4.500 4.500 0 1 1 7 0M6.500 9h11l2.500 11H4z"/>'},
+  {k:'met',t:'Metas cumplidas',d:'Las metas personales que alcanzas.',dl:'Las metas personales que alcanza.',n:[1,3,5],u:['meta cumplida','metas cumplidas'],uno:'Primera meta cumplida',i:'<path d="M5 21V4M5 4.500h12.500L15 9l2.500 4.500H5"/>'}];
+const METAL=[['#E3A77C','#8A5433'],['#DDE2E9','#7C8593'],['#F7D774','#A37A1C'],['#8FE3D6','#2B7F78'],['#B9A6FF','#5B47B5'],['#FF9DB6','#A83A5E']];
+const nMed=n=>n>=1e3?n/1e3+' mil':String(n);
+const tMed=(F,n)=>n===1&&F.uno||`${nMed(n)} ${n===1?F.u[0]:F.u[1]}`;
+function medallas(H,ficha,P){const A=[...H].sort((a,b)=>a.fecha-b.fecha),r={ent:[],rac:[],mar:[],kg:[],met:[]},max={};let sem=0,l0=0,tot=0;
+  for(const h of A){r.ent.push(h.fecha);
+    const l=lunes(h.fecha);if(l!==l0){sem=l0&&Math.round((l-l0)/DIA)===7?sem+1:1;l0=l;if(sem>r.rac.length)r.rac.push(h.fecha)}
+    for(const e of h.detalle||[]){const m=Math.max(0,...efectivas(e.sets).map(x=>+x.kg||0));if(!m)continue;if(max[e.nombre]&&m>max[e.nombre])r.mar.push(h.fecha);max[e.nombre]=Math.max(max[e.nombre]||0,m)}
+    const antes=tot;tot+=+h.volumen||0;MEDS[3].n.forEach((n,i)=>{if(antes<n&&tot>=n)r.kg[i]=h.fecha})}
+  r.met=(ficha?.metas||[]).map(m=>m.fecha);if(ficha?.meta){const a=metaAvance(ficha.meta,H,P||[]);if(a.listo)r.met.push(a.en)}
+  const viva=l0&&Math.round((lunes(Date.now())-l0)/DIA)<=7?sem:0,va={ent:r.ent.length,rac:viva,mar:r.mar.length,kg:tot,met:r.met.length};
+  const L=[];for(const F of MEDS)F.n.forEach((n,i)=>L.push({id:F.k+n,F,n,i,va:va[F.k],fecha:(F.k==='kg'?r.kg[i]:r[F.k][n-1])||0}));
+  return L}
+/* En pantalla hay un tope de entrenos: si la persona tiene más, se piden todos una vez. null = todavía no están. */
+function histTodo(H,base,tope){if(H.length<tope)return H;const T=S.hTodo=S.hTodo||{},x=T[base];
+  if(!x){T[base]={};S.db.collection(base+'/historial').get().then(q=>{if(!q.metadata?.fromCache){T[base]={L:docs(q)};render()}}).catch(e=>console.warn('medallas',e));return null}
+  if(!x.L)return null;const v=new Set(H.map(h=>h.id)),corte=H.at(-1).fecha;return [...H,...x.L.filter(h=>h.fecha<corte&&!v.has(h.id))]}
+const misMedallas=(H=S.hist)=>{const T=histTodo(H,BASE(),150);return T&&medallas(T,S.perfil?.ficha,pesajes(S.med,S.evals))};
+const susMedallas=()=>{const d=S.det,T=histTodo(d.hist,'clientes/'+d.id,120);return T&&medallas(T,S.clientes.find(x=>x.id===d.id)?.ficha,pesajes(d.med,d.evals))};
+const ganadas=L=>L.filter(m=>m.fecha).sort((a,b)=>b.fecha-a.fecha||b.i-a.i);
+const proxima=L=>MEDS.map(F=>L.find(m=>m.F===F&&!m.fecha)).filter(m=>m&&m.va>0).sort((a,b)=>b.va/b.n-a.va/a.n)[0];
+let gm=0;function moneda(m,cls=''){const [c,o]=m.fecha?METAL[m.i]:['#5B626E','#343941'],id='gm'+(++gm),t=nMed(m.n),hex='M50 7 87 28.500V71.500L50 93 13 71.500V28.500Z';
+  return `<svg class="moneda ${m.fecha?'':'no'} ${cls}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" x1=".1" x2=".9" y2="1"><stop stop-color="${c}"/><stop offset=".5" stop-color="${o}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
+   <path d="${hex}" fill="${m.fecha?`url(#${id})`:'#23272E'}" stroke="${m.fecha?`url(#${id})`:'#343941'}" stroke-width="7" stroke-linejoin="round"/><path d="${hex}" transform="translate(9.500 9.500) scale(.81)" fill="${m.fecha?`color-mix(in srgb,${o} 34%,#111317)`:'#1A1D22'}" stroke="${m.fecha?`color-mix(in srgb,${o} 34%,#111317)`:'#1A1D22'}" stroke-width="6" stroke-linejoin="round"/>
+   <g transform="translate(37.500 19) scale(1.040)" fill="none" stroke="${c}" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round">${m.F.i}</g><text x="50" y="72" text-anchor="middle" font-size="${t.length>5?17:t.length>4?20:27}" font-weight="700" letter-spacing="-.8" fill="${m.fecha?'#fff':'#868D98'}">${t}</text></svg>`}
+function faltaMed(m,mia=true){const f=Math.max(1,Math.ceil(m.n-m.va)),te=mia?'Te':'Le',u=f===1?m.F.u[0]:m.F.u[1];
+  if(m.F.k==='rac')return m.va?`${mia?'Llevas':'Lleva'} ${m.va} ${m.va===1?'semana':'semanas'}, ${te.toLowerCase()} ${f===1?'falta':'faltan'} ${f}`:`${m.n} semanas seguidas con entreno`;
+  return `${te} ${f===1?'falta':'faltan'} ${kg(f)} ${m.F.k==='mar'?(f===1?'marca':'marcas'):m.F.k==='met'?(f===1?'meta':'metas'):u}`}
+const barraMed=m=>`<span class="prog" style="height:8px;display:block" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(Math.min(1,m.va/m.n)*100)}"><i style="width:${Math.min(100,m.va/m.n*100)}%"></i></span>`;
+const filaProx=m=>`<button class="medP" onclick="verMedallas()">${moneda(m)}<span class="grow"><span class="small">Próxima medalla</span><b>${tMed(m.F,m.n)}</b>${barraMed(m)}<span class="small">${faltaMed(m)}</span></span></button>`;
+function tarjetaProxima(){if(!S.hist.length)return'';const L=misMedallas(),m=L&&proxima(L);return m?`<section class="card">${filaProx(m)}</section>`:''}
+function tarjetaMedallas(){if(!S.hist.length)return'';const L=misMedallas();if(!L)return'';const G=ganadas(L),m=proxima(L);
+  return sec('Tus medallas',`<button onclick="verMedallas()">Ver todas</button>`)+`<section class="card">${G.length?`<div class="medG">${G.slice(0,3).map(x=>medBoton(x)).join('')}</div>`:''}${m?filaProx(m):''}</section>`}
+const medBoton=(m,det)=>`<button onclick="abrirMedalla('${m.id}',${!!det})" aria-label="${tMed(m.F,m.n)}: ${m.fecha?'ganada':'sin ganar'}">${moneda(m)}<b>${tMed(m.F,m.n)}</b></button>`;
+function verMedallas(det){S.medDe=det?'det':'yo';S.vista='medallas';render();scrollTo(0,0)}
+function cerrarMedallas(){S.vista=S.medDe==='det'&&S.det?'cliente':null;render();scrollTo(0,0)}
+function vMedallas(){const det=S.medDe==='det'&&S.det,L=det?susMedallas():misMedallas();
+  let h=`<div class="stack" style="padding-top:18px"><div class="row"><button class="iconbtn" onclick="cerrarMedallas()" aria-label="Volver">${IC.back}</button><h1 class="grow" style="font-size:24px">${det?'Sus medallas':'Tus medallas'}</h1></div>`;
+  if(!L)return h+`<div class="empty">Reuniendo todos los entrenos. Si no aparecen, revisa tu conexión y vuelve a entrar.</div></div>`;
+  const G=ganadas(L);h+=`<section class="card"><div class="row between" style="align-items:flex-end"><span class="pBig num">${G.length}<i>de ${L.length}</i></span><span class="small">${G.length?`La última, ${hace(G[0].fecha)}`:'La primera llega con el primer entreno'}</span></div><div class="prog" style="height:8px"><i style="width:${G.length/L.length*100}%"></i></div></section>`;
+  for(const F of MEDS){const M=L.filter(m=>m.F===F),sig=M.find(m=>!m.fecha);
+    h+=sec(F.t,`<span>${M.filter(m=>m.fecha).length} de ${M.length}</span>`)+`<section class="card"><span class="small">${det&&F.dl||F.d}</span><div class="medG">${M.map(m=>medBoton(m,det)).join('')}</div>${sig?`<div class="stack s8">${barraMed(sig)}<span class="small">${faltaMed(sig,!det)}${sig.F.k==='rac'?'':` para la de ${nMed(sig.n)}`}</span></div>`:'<span class="small" style="color:var(--up);font-weight:600">Todas ganadas.</span>'}</section>`}
+  return h+'</div>'}
+function abrirMedalla(id,det){const m=(det?susMedallas():misMedallas())?.find(x=>x.id===id);if(!m)return;
+  abrirHoja(`<div class="row between"><h2>${m.F.t}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
+   <div class="body medS">${moneda(m)}<h1>${tMed(m.F,m.n)}</h1><span class="small">${m.fecha?`${det?'La ganó':'La ganaste'} el ${new Date(m.fecha).toLocaleDateString('es-CR',{day:'numeric',month:'long',year:'numeric'})}`:det&&m.F.dl||m.F.d}</span>${m.fecha?'':barraMed(m)+`<b>${faltaMed(m,!det)}</b>`}
+   <button class="btn ghost block" onclick="cerrarHoja()">Listo</button></div>`)}
+/* Las que se ganan con el entreno que se acaba de guardar */
+function medallasNuevas(antes,despues){if(!antes||!despues)return[];const ya=new Set(antes.filter(m=>m.fecha).map(m=>m.id));return despues.filter(m=>m.fecha&&!ya.has(m.id))}
+const premioHTML=N=>N?.length?`<div class="medN"><div>${N.slice(0,3).map(m=>moneda(m,'gana')).join('')}</div><b>${N.length>1?`¡Ganaste ${N.length} medallas!`:'¡Ganaste una medalla!'}</b><span class="small">${N.map(m=>tMed(m.F,m.n)).join(', ')}</span></div>`:'';
+
 const PTABS=[['resumen','Resumen'],['ejercicios','Ejercicios'],['cuerpo','Cuerpo'],['historial','Historial']];
 function vProgreso(){const t=S.progTab||'resumen';
   return `<div class="stack" style="padding-top:12px"><h1>Tu progreso</h1><div class="tabs" role="tablist">${PTABS.map(([k,l])=>`<button class="chip" role="tab" aria-selected="${t===k}" aria-pressed="${t===k}" onclick="S.progTab='${k}';render()">${l}</button>`).join('')}</div>
@@ -1519,7 +1590,7 @@ function progResumen(){const H=S.hist,n=S.per||12,w=porSemana(H,n),k=S.proVar||'
   const U={volumen:['Peso','kg'],entrenos:['Entrenos','entrenos'],series:['Series','series']};
   let h=`<section class="card"><div class="chips">${Object.entries(U).map(([x,[l]])=>`<button class="chip" aria-pressed="${k===x}" onclick="S.proVar='${x}';render()">${l}</button>`).join('')}</div><div><span class="small">${k==='volumen'?'Has levantado':'Has completado'}</span><div class="pBig num">${kg(tot)}<i>${U[k][1]}</i></div>${con?`<span class="small">Unos ${kg(cerr.reduce((a,s)=>a+s[k],0)/con)} por semana entrenada</span>`:''}</div>${con?`${area(cerr.map(s=>s[k]),330,130,{cero:1})}<div class="row between small"><span>${fecha(cerr[0].ini)}</span><span>Semana del ${fecha(cerr.at(-1).ini)}</span></div>`:'<span class="small">La gráfica aparece cuando termine tu primera semana.</span>'}<div class="pSeg min">${[[4,'4 semanas'],[12,'12 semanas']].map(([x,l])=>`<button aria-pressed="${n===x}" onclick="S.per=${x};render()">${l}</button>`).join('')}</div></section>
    <div class="grid2">${[[HP.length,'entrenos'],[racha(),'semanas de racha'],[HP.length?Math.round(suma(HP,'min')/HP.length)+'<span class="u"> min</span>':'—','por entreno'],[prs,'récords']].map(([a,b])=>`<div class="tile"><span class="big num">${a}</span><span class="tiny">${b}</span></div>`).join('')}</div>`;
-  h+=tarjetaMeta()+sec('Tu constancia','<span>12 semanas</span>')+`<section class="card">${calor(H)}</section>`;
+  h+=tarjetaMeta()+tarjetaMedallas()+sec('Tu constancia','<span>12 semanas</span>')+`<section class="card">${calor(H)}</section>`;
   const E=ejerciciosHechos(H).map(e=>({...e,P:sesionesDe(HP,e.nombre)})).filter(e=>e.P.length>1).sort((a,b)=>(b.P.at(-1).max/b.P[0].max)-(a.P.at(-1).max/a.P[0].max)).slice(0,5);
   if(E.length)h+=sec('Donde más has subido',`<button onclick="S.progTab='ejercicios';render()">Ver todos</button>`)+`<section class="card pEx">${E.map(e=>{const d=e.P.at(-1).max-e.P[0].max;return `<button onclick="abrirEj(${J(e.nombre)})"><span class="grow"><b class="t">${esc(e.nombre)}</b><span class="small num">${fmt(e.P[0].max)} a ${fmt(e.P.at(-1).max)} kg</span></span>${area(e.P.map(p=>p.max),74,36,{fijo:1})}<span class="r"><b class="num" ${d>0?'style="color:var(--up)"':''}>${d>0?'+':''}${fmt(d)}</b>kg</span></button>`}).join('')}</section>`;
   h+=sec('Músculos trabajados')+bloqueMus(H,30,'Este mes te falta');
@@ -2100,7 +2171,7 @@ function vClienteDet(){const d=S.det,c=S.clientes.find(x=>x.id===d.id)||{id:d.id
   h+=({resumen:detResumen,progreso:detProgreso,cuerpo:detCuerpo}[tab]||detResumen)(d,c,n);
   return h+'</div>'}
 function detResumen(d,c,n){const dl=dolorDe(c),a=accesoDe(d.id),H=d.hist,mt=d.id!==S.me&&c.ficha?.meta;
-  let h=(mt?sec('Su meta')+metaHTML(mt,H,pesajes(d.med,d.evals),false,c.compartir):'')+(H.length?sec('Su semana')+semana(H)+sec('Constancia','<span>12 semanas</span>')+`<section class="card">${calor(H,true)}</section>`+sec('Músculos trabajados')+bloqueMus(H,30,'Este mes le falta','No entrenó en los últimos 30 días.')+sec('Ficha y rutinas'):'');
+  let h=(mt?sec('Su meta')+metaHTML(mt,H,pesajes(d.med,d.evals),false,c.compartir):'')+(L=>{const G=L?ganadas(L):[];return G.length?sec('Sus medallas',`<button onclick="verMedallas(true)">Ver todas</button>`)+`<section class="card"><div class="medG">${G.slice(0,3).map(m=>medBoton(m,true)).join('')}</div><span class="small">Tiene ${G.length} de ${L.length}.</span></section>`:''})(H.length&&susMedallas())+(H.length?sec('Su semana')+semana(H)+sec('Constancia','<span>12 semanas</span>')+`<section class="card">${calor(H,true)}</section>`+sec('Músculos trabajados')+bloqueMus(H,30,'Este mes le falta','No entrenó en los últimos 30 días.')+sec('Ficha y rutinas'):'');
   h+=d.id!==S.me?(c.ficha?`<section class="card"><div class="row between"><b>Ficha inicial</b><span class="small">${hace(c.ficha.fecha)}</span></div>${fichaFilas(c.ficha)}</section>`:`<section class="card"><b>Ficha inicial</b><span class="small">Todavía no llena su ficha. Se le pide al entrar a Genefit.</span></section>`):'';
   {const q=(S.resenas||[]).find(x=>x.id===d.id);if(q)h+=`<section class="card"><b>Cómo te calificó</b>${resenaHTML(q)}</section>`}
   h+=dl?`<section class="card line" style="border-color:var(--danger)"><div class="row between"><b>Reporta dolor</b><span class="small">${hace(dl.fecha)}</span></div><div style="max-width:240px;margin:0 auto;width:100%">${mapaMusculos([],{color:m=>dl.z[m]?COLD[dl.z[m]]:'var(--m-off)'})}</div><span class="small" style="color:var(--fg)">${esc(zonasTxt(dl.z))}</span>${dl.nota?`<span class="small">«${esc(dl.nota)}»</span>`:''}<span class="small">En sus entrenos le marcamos los ejercicios que cargan esas zonas y le damos alternativas.</span></section>`:'';
