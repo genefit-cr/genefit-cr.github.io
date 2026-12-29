@@ -421,6 +421,7 @@ details>summary::after{content:"";flex:none;width:9px;height:9px;margin-right:3p
 @media (prefers-reduced-motion:reduce){.esq i,.check.on svg{animation:none}.btn,.chip,.check{transition:none}}
 .btn.sm{white-space:nowrap}@media(max-width:374px){.rol{display:none}.grid3 .big{font-size:21px;white-space:nowrap}}
 @media(max-width:359px){h1{font-size:25px}.pD b{font-size:20px}.tabs .chip{font-size:13px}.pK b{font-size:26px}}
+.detS{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;text-align:center}.detS>span{font-size:13px;color:var(--muted)}.detS .input{text-align:center;padding:10px 4px;font-size:19px;font-weight:600}
 </style>
 </head>
 <body>
@@ -1012,7 +1013,7 @@ const suma=(L,k)=>L.reduce((a,h)=>a+(+h[k]||0),0);
 function semana(H){const L=lunes(Date.now()),A=minSem(H,L),t=Date.now()-L,P=H.filter(h=>h.fecha>=L-7*DIA&&h.fecha<L-7*DIA+t),m=Array.from({length:7},(_,i)=>suma(A.filter(h=>Math.floor((h.fecha-L)/DIA)===i),'min')),mx=Math.max(60,...m);
   return `<section class="card"><div class="pD num"><span><b>${A.length}</b>${A.length===1?'entreno':'entrenos'}<br>${dl(A.length,P.length)}</span><span><b>${suma(A,'min')}<i>min</i></b>entrenando<br>${dl(suma(A,'min'),suma(P,'min'))}</span><span><b>${kg(suma(A,'volumen'))}<i>kg</i></b>levantados<br>${dl(suma(A,'volumen'),suma(P,'volumen'))}</span></div>
    <div class="pBar">${LETRAS.map((l,i)=>`<div class="${i===hoyDow()?'hoy':''}"><small class="num">${m[i]?m[i]+"'":''}</small><span class="c"><i style="height:${m[i]/mx*100}%"></i></span>${l} ${new Date(L+i*DIA+DIA/2).getDate()}</div>`).join('')}</div><span class="small">Comparado con la semana pasada a esta misma hora.</span></section>`}
-function filasEj(exs){return `<section class="card pEx">${exs.map(e=>{const s=progresionActiva()?sugerencia(e.nombre,+e.reps):null,k=s?s.kg:+e.kg||0;return `<button onclick="abrirFicha(${J(e.nombre)})">${mini(e.nombre)}<span class="grow"><b class="t">${esc(e.nombre)}</b><span class="small">${e.series} series de ${e.reps||'–'}</span></span><span class="r">${k?`<b class="num">${fmt(k)} kg</b>`:''}${s?.accion==='sube'?`<span class="dl up">${IC.mas2} Sube</span>`:''}</span></button>`}).join('')}</section>`}
+function filasEj(exs){return `<section class="card pEx">${exs.map(e=>{const D=conDet(e)?seriesDet(e):null,s=D?D.sg:progresionActiva()?sugerencia(e.nombre,+e.reps):null,k=D?0:s?s.kg:+e.kg||0;return `<button onclick="abrirFicha(${J(e.nombre)})">${mini(e.nombre)}<span class="grow"><b class="t">${esc(e.nombre)}</b><span class="small">${D?`${D.L.length} series de ${repsTxt(D.L)}${D.L.some(x=>x.kg)?`<br><b class="num" style="color:var(--fg)">${pesosTxt(D.L)}</b>`:''}`:`${e.series} series de ${e.reps||'–'}`}</span></span><span class="r">${k?`<b class="num">${fmt(k)} kg</b>`:''}${s?.accion==='sube'?`<span class="dl up">${IC.mas2} Sube</span>`:''}</span></button>`}).join('')}</section>`}
 const cab=(sub,t,der='')=>`<div class="pH"><div class="grow"><span class="small">${sub}</span><h1>Hola, ${esc(t)}</h1></div>${der}</div>`;
 const gen=(a,b,ab='')=>`<div class="pGen"><div class="cu"><div class="ph"></div><div class="tx"><p>${a}</p><h1>${b}</h1>${promedioHTML()}</div></div>${ab}</div>`;
 const esp=()=>`<div class="ab">${esc(ENTRENA.esp.slice(0,5).map((x,i)=>i?x[0].toLowerCase()+x.slice(1):x).join(', '))}.</div>`;
@@ -1078,6 +1079,8 @@ function iniciar(tipo,id){
   S.ses={rutina:r.nombre,asig:tipo==='asig'?id:'',inicio:Date.now(),descFin:0,descTotal:0,
     ejercicios:(r.ejercicios||[]).map(e=>{const modo=e.modo||modoDe(e.nombre);
       if(modo!=='kg')return {k:uid(),nombre:e.nombre,modo,desc:+e.desc||60,sig:!!e.sig,nota:'',sets:Array.from({length:+e.series||1},()=>({...serieNueva(modo,{seg:modo==='dist'?(+e.min||20)*60:(+e.seg||60),km:+e.km||1}),ok:false,t:'n'}))};
+      if(conDet(e)){const {sg,L}=seriesDet(e),mas=sg&&e.det.some((d,j)=>+d.kg>sg.kgs[j]);
+        return {k:uid(),nombre:e.nombre,modo,desc:+e.desc||90,sig:!!e.sig,nota:'',esc:e.det.map(d=>+d.kg||0),sug:sg?{accion:sg.accion,txt:sg.txt+(mas?`. Tu rutina dice ${pesosTxt(e.det)}`:'')}:null,sets:L.map((x,j)=>({kg:x.kg,reps:x.reps||10,ok:false,t:'n',p:j}))}}
       // Con progresión automática manda lo que la persona levantó la última vez, aunque la rutina diga más; el peso de la rutina se le avisa.
       const sg=progresionActiva()?sugerencia(e.nombre,+e.reps):null,plan=+e.kg||0,peso=sg?sg.kg:plan;
       return {k:uid(),nombre:e.nombre,modo,desc:+e.desc||90,sig:!!e.sig,nota:'',obj:+e.reps||0,sug:sg?{accion:sg.accion,txt:sg.txt+(plan>sg.kg?`. Tu rutina dice ${fmt(plan)} kg`:'')}:null,sets:Array.from({length:+e.series||1},()=>({kg:peso,reps:+e.reps||10,ok:false,t:'n'}))}})};
@@ -1086,6 +1089,27 @@ function abrirSesion(){S.vista='sesion';render();scrollTo(0,0)}
 function minimizar(){S.vista=null;S.tab='hoy';render();scrollTo(0,0)}
 let wake=null;function pedirWake(){try{navigator.wakeLock?.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.vista==='sesion')pedirWake()});
+/* Un peso por serie: la rutina guarda e.det=[{kg,reps},…]; sin det, todas las series son iguales.
+   Al entrenar, cada serie recuerda su lugar (p) y el ejercicio guarda los kilos que decía la rutina (esc).
+   Así la próxima vez cada serie sigue desde lo suyo; si Génesis cambia esos kilos, mandan los nuevos. */
+const conDet=e=>(e.modo||modoDe(e.nombre))==='kg'&&e.det?.length>0;
+const pesosTxt=L=>L.map(x=>fmt(x.kg)).join(' · ')+' kg';
+const repsTxt=L=>new Set(L.map(x=>+x.reps||0)).size===1?String(+L[0].reps||'–'):L.map(x=>+x.reps||'–').join(' · ');
+const pesosVarios=e=>new Set(e.sets.filter(x=>x.t!=='w').map(x=>+x.kg||0)).size>1;
+/* Serie de trabajo que sigue: la primera sin marcar */
+const seriePend=e=>{const j=e.sets.findIndex(x=>x.t!=='w'&&!x.ok);return j<0?e.sets.findIndex(x=>x.t!=='w'):j};
+function sugerenciaDet(e){const pl=e.det.map(d=>+d.kg||0);let ex=null;
+  for(const h of S.hist){ex=(h.detalle||[]).find(x=>x.nombre===e.nombre&&x.esc);if(ex)break}
+  if(!ex||String(ex.esc)!==String(pl))return null;
+  const he=pl.map((_,j)=>ex.sets.find(x=>x.p===j&&x.t!=='w'&&x.kg!=null));if(!he.some(x=>x?.kg>0))return null;
+  // Una serie que no se hizo sigue la misma diferencia que la hecha más cercana
+  const dif=j=>{const k=he.map((x,i)=>x?i:-1).filter(i=>i>=0).sort((a,b)=>Math.abs(a-j)-Math.abs(b-j))[0];return he[k].kg-pl[k]};
+  const kgs=pl.map((v,j)=>he[j]?he[j].kg:Math.max(0,v+dif(j))),rp=he.map(x=>x?.rpe).filter(Boolean),rpe=rp.length?Math.max(...rp):null;
+  const cumplio=he.every((x,j)=>x&&+e.det[j].reps>0&&x.reps>=+e.det[j].reps);
+  if(cumplio&&(rpe==null||rpe<=8))return{kgs:kgs.map(k=>k?k+(k>=20?2.5:1):0),accion:'sube',txt:'Sube un poco en cada serie: la vez pasada las completaste todas'+(rpe?' con RPE '+fmt(rpe):'')};
+  return{kgs,accion:'igual',txt:cumplio?`Repite los pesos: completaste todas las series, pero con RPE ${fmt(rpe)}`:'Repite los pesos de la vez pasada y busca completar las reps de cada serie'}}
+/* Series de hoy de un ejercicio con un peso por serie */
+function seriesDet(e){const sg=progresionActiva()?sugerenciaDet(e):null;return{sg,L:e.det.map((d,j)=>({kg:sg?sg.kgs[j]:+d.kg||0,reps:+d.reps||0}))}}
 function ultimo(n){for(const h of S.hist){const e=(h.detalle||[]).find(x=>x.nombre===n);if(e)return e.sets}return null}
 const efectiva=x=>x.t!=='w';
 function totales(){const all=S.ses.ejercicios.flatMap(e=>e.sets),ok=all.filter(x=>x.ok);return{all:all.length,hechas:ok.length,vol:ok.filter(x=>efectiva(x)&&x.kg!=null).reduce((a,x)=>a+x.kg*(x.reps||0),0)}}
@@ -1162,13 +1186,13 @@ function menuEj(i){const L=S.ses.ejercicios,e=L[i],sig=L[i+1];
    <div class="grid2"><button class="btn ghost" ${i?'':'disabled'} onclick="moverEj(${i},-1)">Subir</button><button class="btn ghost" ${sig?'':'disabled'} onclick="moverEj(${i},1)">Bajar</button></div>
    <div class="grid2"><button class="btn ghost" onclick="reemplazarEj(${i})">Cambiar ejercicio</button><button class="btn danger" onclick="quitarEj(${i},this)">Quitar</button></div>
    <button class="btn primary block" onclick="cerrarHoja();render()">Listo</button></div>`)}
-function cambiarModoEj(i,m){const e=S.ses.ejercicios[i];if((e.modo||'kg')===m)return;e.modo=m;e.sug=null;
+function cambiarModoEj(i,m){const e=S.ses.ejercicios[i];if((e.modo||'kg')===m)return;e.modo=m;e.sug=null;delete e.esc;
   e.sets=e.sets.map(x=>({...serieNueva(m),ok:x.ok,t:x.t||'n',...(x.rpe?{rpe:x.rpe}:{})}));if(m!=='kg'&&e.desc>60)e.desc=60;guardarSes();render();menuEj(i)}
 /* Calculadora de discos: qué poner a cada lado de la barra */
 const DISCOS=[25,20,15,10,5,2.5,1.25],COLDISCO={25:'#E5484D',20:'#3E7BFA',15:'#F5C542',10:'#3FB950',5:'#E6EDF3',2.5:'#9AA1AC',1.25:'#6E7681'};
 function discos(total,barra){let lado=(total-barra)/2;if(lado<0)return null;const out=[];for(const d of DISCOS)while(lado>=d-1e-9){out.push(d);lado-=d}return{out,resto:Math.round(lado*200)/100}}
 const pesoTrabajo=e=>{const ef=e.sets.filter(x=>x.t!=='w'&&x.kg>0);return ef.length?Math.max(...ef.map(x=>x.kg)):(e.sets[0]?.kg||0)};
-function calcDiscos(i,kgx,barra){const e=S.ses.ejercicios[i];S.calc={i,kg:kgx??(pesoTrabajo(e)||60),barra:barra??S.calc?.barra??20};const c=S.calc,r=discos(c.kg,c.barra);
+function calcDiscos(i,kgx,barra){const e=S.ses.ejercicios[i];S.calc={i,kg:kgx??((pesosVarios(e)?e.sets[seriePend(e)].kg:pesoTrabajo(e))||60),barra:barra??S.calc?.barra??20};const c=S.calc,r=discos(c.kg,c.barra);
   const svg=r?(()=>{let x=150,h='';const alto=d=>({25:110,20:110,15:96,10:82,5:62,2.5:50,1.25:42}[d]);
     h+=`<rect x="10" y="66" width="280" height="8" rx="4" fill="#C9CED6"/><rect x="138" y="58" width="24" height="24" rx="4" fill="#9AA1AC"/>`;
     let xd=162,xi=138;for(const d of r.out){const a=alto(d),w=d>=10?16:11;h+=`<rect x="${xd}" y="${70-a/2}" width="${w}" height="${a}" rx="3" fill="${COLDISCO[d]}"/><rect x="${xi-w}" y="${70-a/2}" width="${w}" height="${a}" rx="3" fill="${COLDISCO[d]}"/>`;xd+=w+2;xi-=w+2}
@@ -1177,16 +1201,17 @@ function calcDiscos(i,kgx,barra){const e=S.ses.ejercicios[i];S.calc={i,kg:kgx??(
    <div class="body"><div class="grid2"><div class="field"><label class="lbl" for="cd-kg">Peso total (kg)</label><input class="input num" id="cd-kg" type="number" inputmode="decimal" step="2.5" min="0" value="${c.kg}" onchange="const v=+this.value||0;setTimeout(()=>calcDiscos(${i},v))"></div>
     <div class="field"><span class="lbl">Barra</span><div class="chips">${[20,15,10].map(b=>`<button class="chip sm" aria-pressed="${c.barra===b}" onclick="calcDiscos(${i},S.calc.kg,${b})">${b} kg</button>`).join('')}</div></div></div>
    ${r?`${svg}<div class="tile" style="background:var(--raise)"><span class="tiny">En cada lado</span><b style="font-size:20px">${r.out.length?r.out.map(fmt).join(' + ')+' kg':'Solo la barra'}</b>${r.resto?`<span class="small" style="color:var(--warn)">No sale exacto: sobran ${fmt(r.resto)} kg. Prueba con ${fmt(c.kg-r.resto)} kg.</span>`:''}</div>`:`<div class="notice">El peso es menor que la barra de ${c.barra} kg.</div>`}
-   <button class="btn primary block" onclick="usarPeso(${i},S.calc.kg)">Usar ${fmt(c.kg)} kg en las series</button></div>`)}
-function usarPeso(i,v){for(const x of S.ses.ejercicios[i].sets)if(x.t!=='w')x.kg=v;guardarSes();cerrarHoja();render();toast(`${fmt(v)} kg en las series de trabajo`)}
+   <button class="btn primary block" onclick="usarPeso(${i},S.calc.kg)">Usar ${fmt(c.kg)} kg en ${pesosVarios(e)?'la serie '+esc(etiqueta(e.sets,seriePend(e))):'las series'}</button></div>`)}
+function usarPeso(i,v){const e=S.ses.ejercicios[i];if(pesosVarios(e)){const j=seriePend(e);e.sets[j].kg=v;guardarSes();cerrarHoja();render();return toast(`${fmt(v)} kg en la serie ${etiqueta(e.sets,j)}`)}
+  for(const x of S.ses.ejercicios[i].sets)if(x.t!=='w')x.kg=v;guardarSes();cerrarHoja();render();toast(`${fmt(v)} kg en las series de trabajo`)}
 /* Calentamiento: 3 series antes del peso de trabajo (40 %, 60 % y 80 %) */
-function agregarCalentamiento(i){const e=S.ses.ejercicios[i],w=pesoTrabajo(e);if(!w)return toast('Pon primero el peso de trabajo');
+function agregarCalentamiento(i){const e=S.ses.ejercicios[i],w=pesosVarios(e)?e.sets.find(x=>x.t!=='w'&&x.kg>0)?.kg||0:pesoTrabajo(e);if(!w)return toast('Pon primero el peso de trabajo');
   const barra=/barra/.test(equipo(e.nombre)),paso=barra?2.5:1,min=barra?20:paso,red=v=>Math.max(min,Math.round(v/paso)*paso);
   const nuevas=[[0.4,10],[0.6,5],[0.8,3]].map(([p,r])=>({kg:red(w*p),reps:r,ok:false,t:'w'})).filter((x,k,a)=>x.kg<w&&(!k||x.kg>a[k-1].kg));
   if(!nuevas.length)return toast('El peso es muy liviano para calentar con menos');
   e.sets=[...nuevas,...e.sets.filter(x=>x.t!=='w'||x.ok)];guardarSes();cerrarHoja();render();toast(`${nuevas.length} series de calentamiento agregadas`)}
 function moverEj(i,d){const L=S.ses.ejercicios,k=i+d;if(k<0||k>=L.length)return;[L[i],L[k]]=[L[k],L[i]];guardarSes();render();menuEj(k)}
-function reemplazarEj(i){abrirBiblioteca(n=>{S.ses.ejercicios[i].nombre=n;guardarSes();render()})}
+function reemplazarEj(i){abrirBiblioteca(n=>{const e=S.ses.ejercicios[i];e.nombre=n;delete e.esc;guardarSes();render()})}
 function ajustar(d){if(!d){S.ses.descFin=0}else{S.ses.descFin+=d*1000;S.ses.descTotal=Math.max(1,S.ses.descTotal+d)}guardarSes();tick()}
 function descartar(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para descartar';return}const ed=S.ses?.editId;S.ses=null;if(ed){guardarSes();S.vista=null;S.tab='progreso';render();return toast('No se cambió nada')}guardarSes();try{wake?.release()}catch(e){}wake=null;S.vista=null;S.tab='hoy';render();toast('Entrenamiento descartado')}
 /* Aviso de fin de descanso: vibración, pitido y notificación si la app está en segundo plano */
@@ -1226,14 +1251,14 @@ async function guardarSesion(){
   const viejo=ed?S.hist.find(h=>h.id===ed):{ini:s.inicio,asig:s.asig},delDia={...(viejo?.ini?{ini:viejo.ini}:{}),...(viejo?.asig!==undefined?{asig:viejo.asig}:{})};
   let series=0,reps=0,vol=0;
   s.ejercicios.forEach(e=>{const ok=e.sets.filter(x=>x.ok);if(!ok.length)return;const ef=ok.filter(efectiva),modo=e.modo||'kg';
-    const extra=x=>{const o={};if(x.t&&x.t!=='n')o.t=x.t;if(x.rpe)o.rpe=x.rpe;return o};
+    const extra=x=>{const o={};if(x.t&&x.t!=='n')o.t=x.t;if(x.rpe)o.rpe=x.rpe;if(e.esc&&x.p!=null)o.p=x.p;return o};
     if(modo!=='kg'){const base=ef.length?ef:ok,top=modo==='dist'?base.reduce((a,x)=>(x.km||0)>(a.km||0)?x:a):base.reduce((a,x)=>(x.seg||0)>(a.seg||0)?x:a);
       series+=ef.length;ejercicios.push({nombre:e.nombre,series:ef.length,mejor:serieTxt(top)});
       detalle.push({nombre:e.nombre,modo,sets:ok.map(x=>({...(modo==='dist'?{km:x.km||0,seg:x.seg||0}:{seg:x.seg||0}),...extra(x)}))});return}
     const m=(ef.length?ef:ok).reduce((a,x)=>x.kg>a.kg||(x.kg===a.kg&&x.reps>a.reps)?x:a);
     series+=ef.length;reps+=ef.reduce((a,x)=>a+x.reps,0);vol+=ef.reduce((a,x)=>a+x.kg*x.reps,0);
     ejercicios.push({nombre:e.nombre,series:ef.length,mejor:`${fmt(m.kg)} kg × ${m.reps}`});
-    detalle.push({nombre:e.nombre,sets:ok.map(x=>({kg:x.kg,reps:x.reps,...extra(x)}))});
+    detalle.push({nombre:e.nombre,...(e.esc?{esc:e.esc}:{}),sets:ok.map(x=>({kg:x.kg,reps:x.reps,...extra(x)}))});
     const real=S.recs.find(r=>r.id===slug(e.nombre)),suyo=ed&&real?.fecha===f,rec=suyo?mejorDe(e.nombre,otros):real;if(suyo&&!(ef.length&&m.kg>0&&(!rec||m.kg>rec.kg)))recW.push([real.id,rec]);if(ef.length&&m.kg>0&&(!rec||m.kg>rec.kg)){prs.push(e.nombre);recW.push([slug(e.nombre),{nombre:e.nombre,kg:m.kg,reps:m.reps,fecha:f}])}});
   const min=ed?Math.max(1,Math.round(+($('#fmin')?.value)||s.editMin||1)):Math.max(1,Math.round((f-s.inicio)/60000)),id=ed||'w'+uid();
   if(ed){const estan=new Set(detalle.map(d=>d.nombre));for(const r of S.recs)if(r.fecha===f&&!estan.has(r.nombre))recW.push([r.id,mejorDe(r.nombre,otros)])}
@@ -1258,7 +1283,7 @@ async function guardarSesion(){
 /* ================= Editar, borrar y compartir entrenos guardados ================= */
 function editarEntreno(id){if(S.ses){abrirSesion();return toast('Termina o descarta primero el entreno en curso')}const h=S.hist.find(x=>x.id===id);if(!h)return;
   S.ses={rutina:h.rutina||h.titulo,titulo:h.titulo,nota:h.nota||'',inicio:Date.now(),descFin:0,descTotal:0,editId:id,editFecha:h.fecha,editMin:h.min,
-    ejercicios:(h.detalle||[]).map(e=>({k:uid(),nombre:e.nombre,modo:e.modo||'kg',desc:90,sig:false,nota:'',sets:(e.sets||[]).map(x=>({...x,ok:true,t:x.t||'n'}))}))};
+    ejercicios:(h.detalle||[]).map(e=>({k:uid(),nombre:e.nombre,modo:e.modo||'kg',desc:90,sig:false,nota:'',...(e.esc?{esc:e.esc}:{}),sets:(e.sets||[]).map(x=>({...x,ok:true,t:x.t||'n'}))}))};
   guardarSes();abrirSesion()}
 async function borrarEntreno(id,b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para borrar';return}
   const h=S.hist.find(x=>x.id===id),suyos=h?S.recs.filter(r=>r.fecha===h.fecha):[];
@@ -1365,15 +1390,26 @@ function vEditor(){const r=S.draft,nuevo=!S.edit.id;
       <button class="iconbtn" onclick="mover(${i})" ${i===0?'disabled':''} aria-label="Subir">${IC.arriba}</button><button class="iconbtn" onclick="S.draft.ejercicios.splice(${i},1);render()" aria-label="Quitar ${esc(e.nombre)}">${IC.x}</button></div>
       ${i<r.ejercicios.length-1?`<button class="chip sm" style="align-self:flex-start" aria-pressed="${!!e.sig}" onclick="S.draft.ejercicios[${i}].sig=!S.draft.ejercicios[${i}].sig;render()">${e.sig?'✓ En superserie con el siguiente':'Superserie con el siguiente'}</button>`:''}
       <div class="chips">${Object.entries(MODOS).map(([k,l])=>`<button class="chip sm" aria-pressed="${(e.modo||modoDe(e.nombre))===k}" onclick="S.draft.ejercicios[${i}].modo='${k}';render()">${l}</button>`).join('')}</div>
-      <div class="grid4">${({kg:[['series','Series',1],['reps','Reps',1],['kg','Kg',2.5],['desc','Desc. s',15]],tiempo:[['series','Series',1],['seg','Seg',5],['desc','Desc. s',15]],dist:[['series','Series',1],['km','Km',0.5],['min','Min',1],['desc','Desc. s',15]]}[e.modo||modoDe(e.nombre)]).map(([k,l,st])=>`<div class="field"><label class="tiny" for="e${i}${k}">${l}</label><input class="input num" style="text-align:center;padding:10px 4px" id="e${i}${k}" type="number" inputmode="decimal" step="${st}" min="0" value="${esc(e[k])}" oninput="S.draft.ejercicios[${i}].${k}=+this.value"></div>`).join('')}</div></section>`).join(''):'<div class="notice">Agrega ejercicios desde la biblioteca. Puedes ver cómo se hace cada uno antes de agregarlo.</div>'}
+      ${(e.modo||modoDe(e.nombre))==='kg'?`<div class="pSeg min" role="group" aria-label="Peso de las series"><button aria-pressed="${!e.det}" onclick="pesoPorSerie(${i},false)">Mismo peso</button><button aria-pressed="${!!e.det}" onclick="pesoPorSerie(${i},true)">Un peso por serie</button></div>`:''}
+      ${conDet(e)?editorDet(e,i):`<div class="grid4">${({kg:[['series','Series',1],['reps','Reps',1],['kg','Kg',2.5],['desc','Desc. s',15]],tiempo:[['series','Series',1],['seg','Seg',5],['desc','Desc. s',15]],dist:[['series','Series',1],['km','Km',0.5],['min','Min',1],['desc','Desc. s',15]]}[e.modo||modoDe(e.nombre)]).map(([k,l,st])=>`<div class="field"><label class="tiny" for="e${i}${k}">${l}</label><input class="input num" style="text-align:center;padding:10px 4px" id="e${i}${k}" type="number" inputmode="decimal" step="${st}" min="0" value="${esc(e[k])}" oninput="S.draft.ejercicios[${i}].${k}=+this.value"></div>`).join('')}</div>`}</section>`).join(''):'<div class="notice">Agrega ejercicios desde la biblioteca. Puedes ver cómo se hace cada uno antes de agregarlo.</div>'}
    <button class="btn ghost block" onclick="abrirBiblioteca(n=>{S.draft.ejercicios.push({nombre:n,series:3,reps:10,kg:0,desc:90});render()})">+ Agregar ejercicio</button>
    <button class="btn primary go" onclick="guardarRutina()">Guardar rutina</button>
    ${nuevo?'':`<button class="btn danger block" onclick="borrarRutina(this)">Eliminar rutina</button>`}</div>`}
+/* Tabla de la rutina con kilos y reps de cada serie */
+function editorDet(e,i){const c=(j,k,l,st)=>`<input class="input num" id="d${i}-${j}-${k}" type="number" inputmode="${k==='kg'?'decimal':'numeric'}" step="${st}" min="0" value="${esc(e.det[j][k])}" aria-label="${l} de la serie ${j+1}" onfocus="this.select()" oninput="S.draft.ejercicios[${i}].det[${j}].${k}=+this.value">`;
+  return `<div class="detS"><span>Serie</span><span>Kg</span><span>Reps</span><span></span>${e.det.map((d,j)=>`<b>${j+1}</b>${c(j,'kg','Kilos',2.5)}${c(j,'reps','Repeticiones',1)}<button class="iconbtn" ${e.det.length>1?'':'disabled'} onclick="quitarDet(${i},${j})" aria-label="Quitar la serie ${j+1}">${IC.x}</button>`).join('')}</div>
+   <div class="row between"><button class="btn sm ghost" ${e.det.length<12?'':'disabled'} onclick="otraDet(${i})">+ Agregar serie</button><label class="row small" style="gap:8px">Descanso (s)<input class="input num" style="width:76px;text-align:center;padding:10px 4px" type="number" inputmode="numeric" step="15" min="0" value="${esc(e.desc)}" oninput="S.draft.ejercicios[${i}].desc=+this.value"></label></div>`}
+function pesoPorSerie(i,si){const e=S.draft.ejercicios[i];if(si===!!e.det)return;
+  if(si){const v=e.detPrev||[],u=v.at(-1)||{kg:+e.kg||0,reps:+e.reps||0};e.det=Array.from({length:Math.min(12,Math.max(1,+e.series||1))},(_,j)=>({...(v[j]||u)}))}
+  else{e.detPrev=e.det;e.series=e.det.length;e.kg=e.det[0].kg;e.reps=e.det[0].reps;delete e.det}
+  render()}
+function otraDet(i){const d=S.draft.ejercicios[i].det;d.push({...d.at(-1)});render()}
+function quitarDet(i,j){S.draft.ejercicios[i].det.splice(j,1);render()}
 function mover(i){const a=S.draft.ejercicios;if(i<1)return;[a[i-1],a[i]]=[a[i],a[i-1]];render()}
 function salirEditor(){S.vista=S.edit?.dest==='asignada'&&S.det?'cliente':null;S.draft=null;render()}
 function colRut(){return S.edit.dest==='plantilla'?'plantillas':S.edit.dest==='asignada'?`clientes/${S.edit.cid}/asignadas`:PRIV()+'/rutinas'}
 async function guardarRutina(){const d=S.draft;if(!d.nombre.trim())return toast('Ponle un nombre a la rutina');if(!d.ejercicios.length)return toast('Agrega al menos un ejercicio');
-  const id=S.edit.id||'r'+uid();const body={nombre:d.nombre.trim(),ejercicios:d.ejercicios.map((e,i)=>{const m=e.modo||modoDe(e.nombre);return {nombre:e.nombre,series:Math.max(1,+e.series||1),reps:+e.reps||0,kg:+e.kg||0,desc:+e.desc||90,...(m!=='kg'?{modo:m,seg:+e.seg||60,km:+e.km||0,min:+e.min||20}:{}),...(e.sig&&i<d.ejercicios.length-1?{sig:true}:{})}}),orden:d.orden||Date.now()};
+  const id=S.edit.id||'r'+uid();const body={nombre:d.nombre.trim(),ejercicios:d.ejercicios.map((e,i)=>{const m=e.modo||modoDe(e.nombre),D=conDet(e)?e.det.map(x=>({kg:Math.max(0,+x.kg||0),reps:Math.max(0,Math.round(+x.reps||0))})):null;if(D)return {nombre:e.nombre,series:D.length,reps:D[0].reps,kg:Math.max(...D.map(x=>x.kg)),desc:+e.desc||90,det:D,...(e.sig&&i<d.ejercicios.length-1?{sig:true}:{})};return {nombre:e.nombre,series:Math.max(1,+e.series||1),reps:+e.reps||0,kg:+e.kg||0,desc:+e.desc||90,...(m!=='kg'?{modo:m,seg:+e.seg||60,km:+e.km||0,min:+e.min||20}:{}),...(e.sig&&i<d.ejercicios.length-1?{sig:true}:{})}}),orden:d.orden||Date.now()};
   const asg=S.edit.dest==='asignada';if(asg)delete body.orden;
   if(asg&&!mismosEj((S.asigDe?.[S.edit.cid]||[]).find(x=>x.id===id)?.ejercicios,body.ejercicios)){body.desde=Date.now();body.revisar=firebase.firestore.FieldValue.delete()}
   if(await escribir(()=>S.db.collection(colRut()).doc(id).set(body,{merge:asg}),S.edit.dest==='plantilla'?'Rutina guardada. Ahora tócale «Asignar a clientes».':asg?'Rutina ajustada para '+nombreDe(S.edit.cid):'Rutina guardada'))salirEditor()}
@@ -1717,13 +1753,13 @@ async function guardarDolor(){const z=S.dolorDraft||{},nota=(S.dolorNota||'').tr
 function verAlternativas(i){const e=S.ses.ejercicios[i],z=zonasDolor(),A=alternativas(e.nombre,z);
   abrirHoja(`<div class="row between"><h2>En vez de ${esc(e.nombre)}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
    <div class="body"><span class="small">Opciones que trabajan menos ${esc([...enRiesgo(e.nombre,z),...cargaLesion(e.nombre).map(l=>tuZona([l]))].join(', '))}. Si algo te molesta, para y pregúntale a ${ENTRENA.corto}.</span>${A.length?A.map(x=>`<div class="row" style="gap:6px"><button class="pick grow" onclick="cambiarPorAlternativa(${i},${J(x)})">${mini(x,'mini s44')}<span class="grow"><b style="display:block">${esc(x)}</b><span class="small">${esc(EJ[x].eq)} · ${esc(EJ[x].mus.join(', '))}</span></span></button><button class="iconbtn" onclick="abrirFicha(${J(x)})" aria-label="Cómo se hace ${esc(x)}">${IC.info}</button></div>`).join(''):'<div class="empty">No encontramos una alternativa segura. Pregúntale a Génesis o salta este ejercicio.</div>'}</div>`)}
-function cambiarPorAlternativa(i,x){const e=S.ses.ejercicios[i];e.nombre=x;e.sug=null;guardarSes();cerrarHoja();render();toast('Cambiado por '+x)}
+function cambiarPorAlternativa(i,x){const e=S.ses.ejercicios[i];e.nombre=x;e.sug=null;delete e.esc;guardarSes();cerrarHoja();render();toast('Cambiado por '+x)}
 
 /* ================= Progresión automática ================= */
 /* Doble progresión: si la vez pasada completaste las reps objetivo en todas las series de trabajo
    con RPE 8 o menos, sube el peso; si no, mantenlo y busca más reps. */
 const progresionActiva=()=>S.esOwner?ls.get('gf-prog',true):S.acceso?.progAuto!==false;
-function sugerencia(nombre,obj){if(!obj)return null;const prev=ultimo(nombre);if(!prev)return null;const ef=prev.filter(x=>x.t!=='w'&&x.kg!=null);if(!ef.length)return null;
+function sugerencia(nombre,obj){if(!obj)return null;let prev=null;for(const h of S.hist){prev=(h.detalle||[]).find(x=>x.nombre===nombre&&!x.esc)?.sets;if(prev)break}if(!prev)return null;const ef=prev.filter(x=>x.t!=='w'&&x.kg!=null);if(!ef.length)return null;
   const top=Math.max(...ef.map(x=>x.kg));if(!top)return null;const S2=ef.filter(x=>x.kg===top),rp=S2.map(x=>x.rpe).filter(Boolean),rpe=rp.length?Math.max(...rp):null;
   const cumplio=S2.every(x=>x.reps>=obj),paso=top>=20?2.5:1;
   if(cumplio&&(rpe==null||rpe<=8))return{kg:top+paso,accion:'sube',txt:`Sube ${fmt(paso)} kg: la vez pasada hiciste ${obj} reps${rpe?' con RPE '+fmt(rpe):''}`};
