@@ -89,6 +89,15 @@ try {
   // Por vencer y vencido
   const vence = t => C.evaluate(t => S.db.doc('acceso/' + L).set({ pagoHasta: Date.now() + t }, { merge: true }), t);
   await K.evaluate(() => { document.activeElement?.blur(); irA('hoy'); }); await vence(2.5 * 864e5); await ver(K, 'Vence en 3 días'); await ver(K, 'Renovar plan'); await foto(K, '9-por-vencer');
+  // «Empezar» queda a la vista en un teléfono corto aunque el plan esté por vencer
+  const tam = K.viewportSize(); await K.setViewportSize({ width: 390, height: 664 }); await K.evaluate(() => scrollTo(0, 0));
+  igual('Empezar tapado por el menú', await K.evaluate(() => { const b = [...document.querySelectorAll('#view button')].find(x => /^\s*Empezar/i.test(x.innerText)); return !b || b.getBoundingClientRect().bottom > document.querySelector('#nav').getBoundingClientRect().top; }), false);
+  await K.setViewportSize(tam);
+  // El peso sale de lo último que levantó, no del peso más alto de la rutina
+  const pesos = await K.evaluate(() => { const H = S.hist, A = S.asig, hist = r => [{ fecha: Date.now(), detalle: [{ nombre: 'Curl femoral acostado', sets: [{ kg: 27.5, reps: r }] }] }];
+    const con = (r, nombre) => { S.hist = hist(r); S.asig = [{ id: 'x', nombre: 'X', ejercicios: [{ nombre, series: 1, reps: 12, kg: 35 }] }]; iniciar('asig', 'x'); const e = S.ses.ejercicios[0]; S.ses = null; return [e.sets[0].kg, e.sug?.txt || '']; };
+    const res = [con(12, 'Curl femoral acostado'), con(9, 'Curl femoral acostado'), con(12, 'Remo con barra')]; S.hist = H; S.asig = A; guardarSes(); S.vista = null; render(); return res; });
+  igual('Peso sugerido', pesos, [[30, 'Sube 2,5 kg: la vez pasada hiciste 12 reps. Tu rutina dice 35 kg'], [27.5, 'Mantén 27,5 kg y busca llegar a 12 reps. Tu rutina dice 35 kg'], [35, '']]);
   await K.evaluate(() => iniciar('asig', S.asig[0].id)); await vence(-864e5); await K.waitForFunction(() => restringido() === 'vencido');
   await ver(K, 'Agregar serie'); await K.evaluate(() => minimizar()); await ver(K, 'Terminar mi entreno en curso');
   await K.evaluate(() => { S.ses = null; guardarSes(); render(); });
