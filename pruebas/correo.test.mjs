@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-const cache = new Map(), enviados = []; let falla = false;
+const props = new Map([['DESTINOS', 'coach@genefit.test']]), cache = new Map(), enviados = []; let falla = false;
 const resp = (c, o = {}) => ({ getResponseCode: () => c, getContentText: () => JSON.stringify(o) });
 const ctx = vm.createContext({ console: { warn() {} },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'coach@genefit.test' }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
   CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   ContentService: { createTextOutput: t => t },
@@ -21,4 +21,8 @@ manda('ingreso', sesion('ana')); manda('registro', sesion('ana')); assert.equal(
 manda('ingreso', sesion('luis', 'falsa')); manda('toString', sesion('eva')); manda('ingreso', 'basura');
 assert.equal(ctx.doPost({}), 'ok'); assert.equal(enviados.length, 1, 'sesión falsa o tipo raro no avisan');
 falla = true; manda('ingreso', sesion('eva')); falla = false; manda('ingreso', sesion('eva')); assert.equal(enviados.length, 2, 'si falla se puede reintentar');
+assert.equal(ctx.limpio('Ana www.malo.com/x <b>'), 'Ana www malo com x b', 'el nombre no lleva enlaces');
+for (let i = 0; i < 90; i++) manda('ingreso', sesion('muchos' + i));
+assert.ok(enviados.length <= 60, 'tope diario'); const antes = enviados.length;
+props.set('CUPO', '2020-01-01|60'); manda('ingreso', sesion('otrodia')); assert.equal(enviados.length, antes + 1, 'al otro día vuelve a avisar');
 console.log('correo: TODO BIEN');

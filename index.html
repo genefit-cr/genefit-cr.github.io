@@ -587,7 +587,32 @@ let subs={comun:[],modo:[],det:[],chat:[],retos:[],ranking:[]};
 const guardarSes=()=>ls.set('hierro2-sesion',S.ses);
 const BASE=()=>'clientes/'+S.me;
 const PRIV=()=>'privado/'+S.me;
-const docs=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+/* Lo que escribe cada persona llega con la forma que la app espera: un número es número, un texto es texto, una lista es lista.
+   Se revisa aquí, al leer, para que un dato mal formado no afecte a quien lo ve. Un campo nuevo que escriba el cliente se agrega a FORMA.
+   n = número, t = texto, [x] = lista de x, {…} = campos, función = revisión propia (undefined = se descarta). */
+const ajusta=(v,m)=>{if(v===undefined)return;
+  if(m==='n')return v===null||Number.isFinite(v)?v:typeof v==='string'&&v.trim()&&Number.isFinite(+v)?+v:0;
+  if(m==='t')return v===null||typeof v==='string'?v:typeof v==='number'?String(v):'';
+  if(typeof m==='function')return m(v);
+  if(Array.isArray(m))return Array.isArray(v)?v.map(x=>ajusta(x,m[0])).filter(x=>x!=null):[];
+  if(!v||typeof v!=='object'||Array.isArray(v))return;
+  const o={...v};for(const k in m)if(k in o){const x=ajusta(o[k],m[k]);if(x===undefined)delete o[k];else o[k]=x}return o};
+const unoDe=(o,si)=>v=>typeof v==='string'&&Object.hasOwn(o(),v)?v:si;
+const conId=m=>v=>typeof v?.id==='string'&&/^[\w-]{1,60}$/.test(v.id)&&!(v.id in {})?ajusta(v,m):undefined; // sin un id sano no se puede confirmar ni anular
+const F_META={tipo:unoDe(()=>TMETA,'semana'),t:'n',valor:'n',de:'n',sem:'n',hasta:'n',fecha:'n',ej:'t'};
+const FORMA={
+  clientes:{alias:'t',alta:'n',ultimo:'n',ultTitulo:'t',ultMin:'n',ultPRs:'n',ultVol:'n',ultMsg:{de:'t',texto:'t',fecha:'n'},compPend:{id:'t',fecha:'n',monto:'n'},
+    tend:{ses30:'n',prs30:'n',estanc:['t'],sube:['t'],sem:{ini:'n',n:'n'}},
+    dolor:{fecha:'n',nota:'t',z:v=>Object.fromEntries(Object.entries(v||{}).filter(([k,x])=>META.mus.includes(k)&&[1,2,3].includes(x)))},
+    ses:{compradas:'n',log:[conId({t:'n',r:'t',n:'t'})],paq:[conId({t:'n',c:'n',m:v=>['sinpe','efectivo','transf','genesis'].includes(v)?v:'otro',pl:unoDe(()=>PLANES),ref:'t',comp:'t'})]},
+    ficha:{edad:'n',tiempo:'t',nivel:'t',exp:['t'],pat:['t'],patNota:'t',les:['t'],lesNota:'t',fecha:'n',acepto:'n',meta:F_META,metas:[F_META]}},
+  historial:{titulo:'t',rutina:'t',nota:'t',asig:'t',fecha:'n',ini:'n',min:'n',series:'n',reps:'n',volumen:'n',prs:['t'],ejercicios:[{nombre:'t',mejor:'t',series:'n'}],
+    detalle:[{nombre:'t',modo:'t',sets:[{kg:'n',reps:'n',rpe:'n',seg:'n',km:'n',t:unoDe(()=>TIPOS,'n')}]}]},
+  records:{nombre:'t',kg:'n',reps:'n',fecha:'n'},
+  medidas:v=>Object.fromEntries(Object.entries(v).map(([k,x])=>[k,ajusta(x,k==='nota'?'t':'n')])),
+  fotos:{img:'t',pose:'t',fecha:'n'},comprobantes:{img:'t',ref:'t',monto:'n',fecha:'n',cant:'n',estado:'t'},mensajes:{de:'t',texto:'t',fecha:'n'},
+  participantes:{alias:'t',valor:'n',act:'n'}};
+const docs=s=>s.docs.map(d=>{const f=FORMA[d.ref?.parent?.id];return{...(f?ajusta(d.data(),f):d.data()),id:d.id}});
 function sub(grupo,ref,cb,err,opc={}){try{subs[grupo].push(ref.onSnapshot(opc,s=>{cb(s);programar()},e=>{console.warn('db',e);if(err){err(e);programar()}}))}catch(e){console.warn(e)}}
 function cortar(grupo){subs[grupo].forEach(u=>{try{u()}catch(e){}});subs[grupo]=[]}
 async function escribir(fn,ok){
@@ -747,6 +772,7 @@ async function salir(){if(S.ses&&!confirmSalir){confirmSalir=true;return toast('
   try{await S.auth.signOut()}catch(e){}
   try{await S.db.terminate();await S.db.clearPersistence()}catch(e){console.warn(e)}
   ['hierro2-sesion','gf-visto','gf-modo','gf-soycliente','gf-tema','gf-huella'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+  try{Object.keys(localStorage).filter(k=>k.startsWith('gf-pagos-')).forEach(k=>localStorage.removeItem(k))}catch(e){} // copia de nombres y montos
   try{sessionStorage.removeItem('gf-desbloq')}catch(e){}
   borrarBorrador();location.reload()}
 let confirmSalir=false;
@@ -2132,7 +2158,7 @@ function cardSesionesCoach(c,n){const s=sesCli(c),p=estadoSes(c),a=accesoDe(c.id
    ${comprasAjustables(c).length?`<button class="btn ghost block" onclick="abrirAjuste(${J(c.id)})">Ajustar o anular compras</button>`:''}
    ${a?.bloqueado?`<button class="btn ghost block" onclick="suspender(${J(c.id)},false)">Reactivar acceso</button>`:`<button class="btn danger block" onclick="suspender(${J(c.id)},true,this)">Suspender acceso ya</button>`}
    <span class="small">${esc(n)} compra de ${SES_MIN} a ${SES_MAX} sesiones. Al confirmar el pago eliges si cubre un mes o una quincena, y qué días entrena. Tú marcas cada sesión aquí; le avisamos por el chat.</span></section>`}
-async function verComprobante(cid,id){let d;try{d=(await S.db.doc(`clientes/${cid}/comprobantes/${id}`).get()).data()}catch(e){}if(!d)return toast('No se encontró el comprobante');
+async function verComprobante(cid,id){let d;try{d=ajusta((await S.db.doc(`clientes/${cid}/comprobantes/${id}`).get()).data(),FORMA.comprobantes)}catch(e){}if(!d)return toast('No se encontró el comprobante');
   const c=S.clientes.find(x=>x.id===cid);
   abrirHoja(`<div class="row between"><h2>Comprobante de ${esc(nombreCliente(c||{}))}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
    <div class="body"><img src="${esc(d.img)}" alt="Comprobante de SINPE" style="width:100%;border-radius:12px;background:var(--raise)">
@@ -2159,7 +2185,7 @@ const estrellasForm=(k,v,cls='')=>`<div class="estr ${cls}" role="radiogroup" ar
 const aspectosTxt=q=>Object.entries(ASPECTOS).filter(([k])=>q.asp?.[k]).map(([k,l])=>`${l} ${q.asp[k]}/5`).join(' · ');
 const resenaHTML=q=>`<div class="row between">${estrellas(q.estrellas)}<span class="small">${hace(q.fecha)}</span></div>${q.comentario?`<span style="font-size:15px;line-height:1.45;overflow-wrap:anywhere">«${esc(q.comentario)}»</span>`:''}${aspectosTxt(q)?`<span class="small">${aspectosTxt(q)}</span>`:''}`;
 // Solo califica quien ya trabajó con ella: un entreno, una evaluación o una sesión marcada.
-const puedeCalificar=()=>!S.esOwner&&!!S.perfil&&S.resena!==undefined&&!!(S.resena||S.hist.length||S.evals?.length||sesDe(S.perfil,S.acceso).us);
+const puedeCalificar=()=>!S.esOwner&&!!S.perfil&&!!S.acceso&&S.resena!==undefined&&!!(S.resena||S.hist.length||S.evals?.length||sesDe(S.perfil,S.acceso).us);
 function tarjetaResena(){if(!puedeCalificar())return'';const q=S.resena;
   return `<section class="card"><div class="row between"><b>${q?'Tu calificación':`¿Cómo te va con ${ENTRENA.corto}?`}</b>${q?`<button class="btn sm ghost" onclick="abrirResena()">Cambiar</button>`:''}</div>
    ${q?resenaHTML(q):`<span class="small">Tu opinión le ayuda a mejorar tu entrenamiento.</span><button class="btn primary block" onclick="abrirResena()">Calificar a ${ENTRENA.corto}</button>`}</section>`}
@@ -2296,7 +2322,7 @@ function detResumen(d,c,n){const dl=dolorDe(c),a=accesoDe(d.id),H=d.hist,mt=d.id
   const R=[...d.recs].sort((a,b)=>b.fecha-a.fecha).slice(0,8);
   if(R.length)h+=`<section class="card"><b>Récords</b>${R.map(r=>`<div class="list-row"><span class="grow">${esc(r.nombre)}</span><span class="num"><b>${fmt(r.kg)} kg</b> × ${r.reps} <span class="small">· ${hace(r.fecha)}</span></span></div>`).join('')}</section>`;
   if(d.id!==S.me){h+=cajaCompraPend(c)+cajaRutViejas(c.id)+cardPlanCoach(c,n)+cardSesionesCoach(c,n);
-    h+=`<section class="card"><b>Eliminar cliente</b><span class="small">Borra sus entrenos, récords, rutinas, mensajes y calificación, y le cierra el acceso a Genefit. Lo puedes reactivar después desde «Sesiones», pero sus datos borrados no vuelven.</span>${S.sinReglasAcceso?'<span class="small" style="color:var(--warn)">Para eliminar clientes falta pegar las reglas nuevas de Firestore en la consola de Firebase.</span>':`<button class="btn danger block" onclick="eliminarCliente(${J(d.id)},this)">Eliminar a ${esc(n)}</button>`}</section>`}
+    h+=`<section class="card"><b>Eliminar cliente</b><span class="small">Borra su ficha, entrenos, récords, rutinas, evaluaciones, comprobantes, mensajes y calificación, y le cierra el acceso a Genefit. Lo puedes reactivar después desde «Sesiones», pero sus datos borrados no vuelven.</span>${S.sinReglasAcceso?'<span class="small" style="color:var(--warn)">Para eliminar clientes falta pegar las reglas nuevas de Firestore en la consola de Firebase.</span>':`<button class="btn danger block" onclick="eliminarCliente(${J(d.id)},this)">Eliminar a ${esc(n)}</button>`}</section>`}
   return h}
 function detProgreso(d,c){const H=d.hist,w=porSemana(H),k=S.semVar||'entrenos',L=ejerciciosHechos(H),T=tendencias(H);
   const U={entrenos:['Entrenos',v=>v+(v===1?' entreno':' entrenos')],volumen:['Volumen',v=>kg(v)+' kg'],series:['Series',v=>v+' series']};
@@ -2443,7 +2469,8 @@ async function eliminarCliente(cid,b){if(!b.dataset.ok){b.dataset.ok=1;b.textCon
   b.disabled=true;b.textContent='Eliminando…';const alias=aliasDe(cid);
   const ok=await escribir(async()=>{
     await S.db.doc('acceso/'+cid).set({bloqueado:true,eliminado:true,alias,eliminadoEl:Date.now()},{merge:true});
-    for(const c of['historial','records','asignadas','mensajes','medidas','fotos']){const q=await S.db.collection(`clientes/${cid}/${c}`).get();for(const x of q.docs)await x.ref.delete()}
+    for(const c of['historial','records','asignadas','mensajes','medidas','fotos','evaluaciones','comprobantes']){const q=await S.db.collection(`clientes/${cid}/${c}`).get();for(const x of q.docs)await x.ref.delete()}
+    for(const r of S.retos||[])await S.db.doc(`retos/${r.id}/participantes/${cid}`).delete();
     if(!S.sinReglasResenas)await S.db.doc('resenas/'+cid).delete();
     await S.db.doc('clientes/'+cid).delete()},`${alias} fue eliminado`);
   if(ok)cerrarCliente();else{b.disabled=false;b.textContent='Eliminar cliente'}}

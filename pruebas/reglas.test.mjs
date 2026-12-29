@@ -40,7 +40,11 @@ await t('coach NO cambia tendencias', no(coach.doc('clientes/bob').update({ tend
 await t('sexo inválido', no(bob.doc('clientes/bob').update({ sexo: 'x' })));
 await t('alias muy largo', no(bob.doc('clientes/bob').update({ alias: 'x'.repeat(41) })));
 
+await t('tendencia con código', no(bob.doc('clientes/bob').update({ tend: { ses30: '<img>', prs30: 1 } })));
+await t('resumen con código', no(bob.doc('clientes/bob').update({ ultPRs: '<img>' })));
 // Entrenos
+await t('entreno con código en un número', no(bob.doc('clientes/bob/historial/w9').set({ titulo: 'x', min: '<img>' })));
+await t('récord con código en un número', no(bob.doc('clientes/bob/records/r9').set({ nombre: 'x', kg: 1, reps: '<img>' })));
 await t('bob guarda entreno', ok(bob.doc('clientes/bob/historial/w1').set({ titulo: 'Pierna', rutina: 'Pierna', fecha: 2, min: 50, series: 10, reps: 100, volumen: 5000, ejercicios: [], prs: [], nota: '', detalle: [] })));
 await t('bob guarda récord', ok(bob.doc('clientes/bob/records/sentadilla').set({ nombre: 'Sentadilla', kg: 100, reps: 5, fecha: 2 })));
 await t('bob actualiza resumen', ok(bob.doc('clientes/bob').update({ ultimo: 2, ultTitulo: 'Pierna', ultMin: 50, ultPRs: 1, ultVol: 5000 })));
@@ -113,6 +117,7 @@ await t('bob NO borra todas sus sesiones', no(bob.doc('clientes/bob').update({ s
 await t('sesiones mal formadas', no(bob.doc('clientes/bob').update({ ses: { compradas: 'muchas', log: [], paq: [] } })));
 await t('coach NO cambia sesiones', no(coach.doc('clientes/bob').update({ ses: { compradas: 99, log: [], paq: [] } })));
 await t('comprobante con cantidad', ok(bob.doc('clientes/bob/comprobantes/c9').set({ img: foto, ref: '', monto: 80000, fecha: 1, estado: 'pendiente', cant: 10 })));
+await t('comprobante con código en la cantidad', no(bob.doc('clientes/bob/comprobantes/c8').set({ img: foto, ref: '', monto: 1, fecha: 1, estado: 'pendiente', cant: '<img>' })));
 await t('bob reporta dolor', ok(bob.doc('clientes/bob').update({ dolor: { z: { hombros: 2 }, nota: '', fecha: 1 } })));
 // Retos
 await t('coach crea reto', ok(coach.doc('retos/r1').set({ titulo: 'Nov', tipo: 'entrenos', desde: 0, hasta: 9e12, creado: 1 })));
@@ -150,6 +155,8 @@ await t('bob NO cambia el promedio', no(bob.doc('config/calificacion').set({ pro
 await t('promedio con pocas calificaciones', no(coach.doc('config/calificacion').set({ prom: 5, n: 2 })));
 await t('promedio con comentarios', no(coach.doc('config/calificacion').set({ prom: 5, n: 3, comentario: 'x' })));
 await t('bob quita su calificación', ok(bob.doc('resenas/bob').delete()));
+await t('eve sin atender NO califica', no(eve.doc('resenas/eve').set({ ...cal, alias: 'Eve' })));
+await t('coach atiende a eve', ok(coach.doc('acceso/eve').set({ alias: 'Eve', autorizado: true })));
 await t('eve califica', ok(eve.doc('resenas/eve').set({ ...cal, alias: 'Eve' })));
 
 // Eliminar cliente (como lo hace la app)
