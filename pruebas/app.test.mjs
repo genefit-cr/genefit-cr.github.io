@@ -288,8 +288,8 @@ try {
   await K.evaluate(() => { irA('hoy'); });
   await K.getByRole('button', { name: /¿Te duele algo\?/ }).click();
   await ver(K, '¿Dónde te duele?');
-  await K.getByRole('button', { name: /^hombros/ }).click();
-  await K.getByRole('button', { name: /^hombros/ }).click();
+  await K.getByRole('button', { name: /^hombros/i }).click();
+  await K.getByRole('button', { name: /^hombros/i }).click();
   await K.fill('#dnota', 'Molestia al empujar');
   await foto(K, 'dolor-mapa');
   await K.getByRole('button', { name: 'Guardar' }).click();
