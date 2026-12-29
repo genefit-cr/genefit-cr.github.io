@@ -355,6 +355,7 @@ try {
   await foto(C, 'revisar-comprobante');
   await C.evaluate(() => cerrarHoja());
   await foto(C, 'compra-por-confirmar');
+  for (const d of await C.evaluate(() => NOMDIA)) if (await C.getByRole('button', { name: d, exact: true }).getAttribute('aria-pressed') !== 'true') await C.getByRole('button', { name: d, exact: true }).click();
   await C.getByRole('button', { name: 'Aceptar pago' }).click();
   await ver(C, 'Pago confirmado: 12 sesiones activas');
   await ver(K, 'de 12 te quedan');

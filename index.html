@@ -938,29 +938,51 @@ function verPolitica(){abrirHoja(`<div class="row between"><h2>Tu privacidad</h2
   <p><b>Cuánto tiempo:</b> mientras tengas cuenta. Si pides borrarla, se eliminan tus datos; solo se conserva el registro de tus pagos para las cuentas.</p></div>`)}
 
 /* ================= CLIENTE: Hoy ================= */
-/* Rutinas asignadas: máximo una por día, en los días que eligió Génesis (dias; vacío = cualquier día, por turnos).
-   Si faltó un día, puede recuperarla otro día de esa misma semana. acceso/{uid}.extra = momento en que Génesis abrió un día extra:
-   hoy deja hacer una rutina más, la que sea. Un entreno cuenta para el día en que se empezó (ini), aunque se guarde pasada la medianoche. */
+/* Con plan vigente (o «Autorizar sin pago») se entrena sin límite: los días de cada rutina son solo una guía.
+   Con sesiones, la rutina se abre los días que programó Génesis, una por día: acceso/{uid}.dias = [0 a 6] (lunes = 0), diasT = desde cuándo.
+   Si un día no tiene rutina propia (asignadas.dias), ese día sirve cualquiera, por turnos. Quien tiene sesiones y todavía no tiene días programados sigue
+   los días de cada rutina, y si no tiene, entrena cualquier día. El día perdido se repone mientras no venza el paquete.
+   acceso/{uid}.extra = momento en que Génesis abrió un día extra: hoy deja hacer una rutina más, la que sea.
+   Un entreno cuenta para el día en que se empezó (ini), aunque se guarde pasada la medianoche. */
+const planLibre=a=>!!(a?.autorizado||planVigente(a));
 const diaDe=h=>h.ini||h.fecha;
 const esDe=(h,a)=>h.asig!==undefined?h.asig===a.id:h.rutina===a.nombre;
 const asigHoy=()=>S.hist.filter(h=>mismoDia(diaDe(h),Date.now())&&(h.asig||S.asig.some(a=>esDe(h,a))));
 const enSemana=a=>S.hist.filter(h=>diaDe(h)>=lunes(Date.now())&&esDe(h,a)).length;
-const faltanDias=a=>{const d=hoyDow();return a.dias?.length?Math.min(...a.dias.map(x=>(x-d+7)%7||7)):1};
-const cuandoTxt=n=>n===1?'mañana':'el '+NOMDIA[(hoyDow()+n)%7];
-function estadoRut(a){if(S.esOwner)return{ok:true};
+const dowDe=t=>(new Date(t).getDay()+6)%7;
+const suelta=()=>{const s=sesDe(S.perfil,S.acceso);return s.rest>0&&!s.pagas}; // solo le queda la cortesía: sirve cualquier día
+function toca(a,d){const P=S.acceso?.dias;if(planLibre(S.acceso)||!P?.length)return!a.dias?.length||a.dias.includes(d);
+  return P.includes(d)&&(!!a.dias?.includes(d)||!S.asig.some(x=>x.dias?.includes(d)))}
+const faltanDias=a=>{const d=hoyDow();for(let n=1;n<8;n++)if(toca(a,(d+n)%7))return n;return 0};
+const cuandoTxt=n=>!n?'otro día':n===1?'mañana':'el '+NOMDIA[(hoyDow()+n)%7];
+// Días programados que ya pasaron en este paquete y no se usaron: ni entrenó ni Génesis marcó la sesión.
+function perdidos(){const a=S.acceso||{},s=sesDe(S.perfil,a),L=S.asig.filter(x=>x.dias?.length||a.dias?.length);if(!s.pagas||!L.length)return{n:0,de:()=>false};
+  const ini=Math.max(s.desde||0,a.diasT||0,Math.min(...L.map(desdeRut)),Date.now()-62*DIA),usados=new Set(),pasaron=[],P=a.dias;
+  for(const h of S.hist)if(diaDe(h)>=ini-DIA/2&&(h.asig||S.asig.some(x=>esDe(h,x))))usados.add(new Date(diaDe(h)).toDateString());
+  for(const l of s.log)if(l.g&&!l.anul&&l.t>=ini-DIA/2)usados.add(new Date(l.t).toDateString());
+  const t=new Date(ini);t.setHours(12,0,0,0);if(+t<ini)t.setDate(t.getDate()+1);
+  for(;!mismoDia(t,Date.now())&&+t<Date.now();t.setDate(t.getDate()+1)){const d=dowDe(t);if(P?.length?P.includes(d):L.some(x=>x.dias.includes(d)))pasaron.push(d)}
+  const hoy=new Date(Date.now()).toDateString(),n=pasaron.length-[...usados].filter(x=>x!==hoy).length;
+  return{n:Math.max(0,n),de:a=>n>0&&(!a.dias?.length?!!P?.length:pasaron.filter(d=>toca(a,d)).length>S.hist.filter(h=>diaDe(h)>=ini-DIA/2&&esDe(h,a)).length)}}
+function estadoRut(a){if(S.esOwner)return{ok:true};if(planLibre(S.acceso))return{ok:true,libre:true};
   const hoy=asigHoy(),x=S.acceso?.extra;if(x&&mismoDia(x,Date.now())&&!hoy.some(h=>h.fecha>x))return{ok:true,extra:true};
-  const n=faltanDias(a),cu=cuandoTxt(n);
+  const cu=cuandoTxt(faltanDias(a));
   if(hoy.length)return{ok:false,hecha:true,t:`Ya hiciste tu rutina de hoy. «${a.nombre}» te toca ${cu}.`,cu};
-  const D=a.dias||[],d=hoyDow();if(!D.length||D.includes(d))return{ok:true};
-  if(D.filter(x=>x<d).length>enSemana(a))return{ok:true,recupera:true};
+  if(suelta()||toca(a,hoyDow())||sesionHoy(S.perfil,S.acceso))return{ok:true};
+  if(perdidos().de(a))return{ok:true,recupera:true};
   return{ok:false,t:`«${a.nombre}» te toca ${cu}.`,cu}}
+// Entrenamiento libre y rutinas propias: con días programados, también se abren solo esos días.
+function diaAbierto(){const a=S.acceso;if(S.esOwner||planLibre(a)||!a?.dias?.length)return true;
+  return a.dias.includes(hoyDow())||suelta()||!!(a.extra&&mismoDia(a.extra,Date.now()))||!!sesionHoy(S.perfil,a)||perdidos().n>0}
+const proxDia=()=>{const d=hoyDow(),P=S.acceso?.dias||[];for(let n=1;n<8;n++)if(P.includes((d+n)%7))return cuandoTxt(n);return'otro día'};
 function rutinaDeHoy(){const A=S.asig;if(!A.length)return null;
-  const E=A.map(a=>({...a,e:estadoRut(a)})),d=hoyDow(),conDia=E.filter(a=>a.dias?.includes(d)),libres=E.filter(a=>!a.dias?.length);
-  const turno=()=>{const u=S.hist.find(h=>libres.some(a=>esDe(h,a)));return libres[u?(libres.findIndex(a=>esDe(u,a))+1)%libres.length:0]};
-  const sinHacer=a=>!asigHoy().some(h=>esDe(h,a)),abre=E.filter(a=>a.e.ok);
-  if(abre.length)return conDia.find(a=>a.e.ok&&!enSemana(a))||conDia.find(a=>a.e.ok&&sinHacer(a))||abre.find(a=>a.e.recupera)||(libres.length?turno():null)||abre.filter(sinHacer).sort((a,b)=>faltanDias(a)-faltanDias(b))[0]||abre[0];
-  const prox=E.filter(a=>a.dias?.length).sort((a,b)=>faltanDias(a)-faltanDias(b))[0];
-  return prox&&(!libres.length||faltanDias(prox)===1)?prox:turno()}
+  const E=A.map(a=>({...a,e:estadoRut(a)})),d=hoyDow(),sinHacer=a=>!asigHoy().some(h=>esDe(h,a)),cerca=(a,b)=>(faltanDias(a)||9)-(faltanDias(b)||9);
+  const turno=L=>{if(!L.length)return null;const u=S.hist.find(h=>L.some(a=>esDe(h,a)));return L[u?(L.findIndex(a=>esDe(u,a))+1)%L.length:0]};
+  const libres=L=>L.filter(a=>!a.dias?.length),abre=E.filter(a=>a.e.ok);
+  if(abre.length){const hoy=abre.filter(a=>a.dias?.includes(d)&&!a.e.recupera&&sinHacer(a));
+    return hoy.find(a=>!enSemana(a))||hoy[0]||turno(libres(abre.filter(a=>!a.e.recupera)))||turno(abre.filter(a=>a.e.recupera))||abre.filter(sinHacer).sort(cerca)[0]||abre[0]}
+  const prox=[...E].sort(cerca)[0],iguales=libres(E.filter(a=>faltanDias(a)===faltanDias(prox)));
+  return iguales.length&&!prox.dias?.length?turno(iguales):prox}
 function racha(){if(!S.hist.length)return 0;const sem=new Set(S.hist.map(h=>lunes(h.fecha)));let w=lunes(Date.now()),n=0;
   if(!sem.has(w))w-=7*DIA;while(sem.has(w)){n++;w-=7*DIA}return n}
 /* ================= Tarjetas con gráficos: semana, músculos, constancia y avance ================= */
@@ -1003,17 +1025,17 @@ function vHoy(){const H=S.hist,nom=(S.perfil?.alias||S.meName||'').split(' ')[0]
   let h=`<div class="stack" style="padding-top:14px">${cab(esc(CAP(new Date().toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'short'}))),nom,rc?`<button class="pRa" onclick="irA('progreso')" aria-label="Racha de ${rc} semanas"><b class="num">${llama}${rc}</b>${rc===1?'semana':'semanas'}</button>`:'')}`;
   const s=sesDe(S.perfil,S.acceso),quedan=!S.esOwner&&s.comp&&s.rest>0&&!s.pend,pronto=planVigente(S.acceso)&&Math.ceil((S.acceso.pagoHasta-Date.now())/DIA)<=5;
   h+=tarjetaSaludo()+(pronto?tarjetaPlan():'');
-  if(quedan)h+=`<button class="card" style="color:var(--fg);text-align:left;gap:10px" onclick="irA('coach')"><span class="row between" style="width:100%"><b>Sesiones con ${ENTRENA.corto}</b><span class="small">Te quedan <b style="color:var(--fg)">${s.rest} de ${s.tot}</b></span></span><span class="prog" style="width:100%;height:8px"><i style="width:${s.rest/s.tot*100}%"></i></span>${s.vence?`<span class="small">${venceTxt(s)}</span>`:''}</button>`;
+  if(quedan)h+=`<button class="card" style="color:var(--fg);text-align:left;gap:10px" onclick="irA('coach')"><span class="row between" style="width:100%"><b>Sesiones con ${ENTRENA.corto}</b><span class="small">Te quedan <b style="color:var(--fg)">${s.rest} de ${s.tot}</b></span></span><span class="prog" style="width:100%;height:8px"><i style="width:${s.rest/s.tot*100}%"></i></span>${s.vence?`<span class="small">${venceTxt(s)}</span>`:''}${diasTxt(S.acceso)?`<span class="small">Tus días: <b style="color:var(--fg)">${diasTxt(S.acceso)}</b></span>`:''}</button>`;
   else if(s.comp||s.pend||!(planVigente(S.acceso)||S.acceso?.autorizado))h+=tarjetaSesiones();
   h+=tarjetaSexo()+tarjetaHuella()+bannerInstalar();
   if(S.ses){const all=S.ses.ejercicios.flatMap(e=>e.sets),ok=all.filter(x=>x.ok).length;h+=`<section class="card" style="border-color:var(--accent)"><span class="small">En curso, empezaste ${hace(S.ses.inicio)}</span><h2>${esc(S.ses.rutina)}</h2><div class="prog" style="height:8px"><i style="width:${all.length?ok/all.length*100:0}%"></i></div><span class="small">${ok} de ${all.length} series</span><button class="btn primary go" onclick="abrirSesion()">${IC.play} Continuar</button></section>`}
   const r=rutinaDeHoy(),exs=r?.ejercicios||[];
   if(r&&!S.ses){const series=exs.reduce((a,e)=>a+(+e.series||0),0),min=Math.round(exs.reduce((a,e)=>a+(+e.series||0)*((+e.desc||90)+40),0)/60),ult=H.find(x=>x.rutina===r.nombre),mu=[...new Set(exs.map(e=>musDe(e.nombre)[0]).filter(Boolean))].slice(0,3),n=exs.filter(e=>conCuidado(e.nombre)).length;
-    h+=`<section class="pHero"><div class="pEst"><p>${!r.e.ok?'Próxima: '+r.e.cu.replace('el ',''):r.e.extra?'Día extra':r.e.recupera?'Pendiente de esta semana':'Rutina de hoy'}</p><h2 ${r.nombre.length>22?'style="font-size:25px"':''}>${esc(r.nombre)}</h2>${exs[0]?fig(exs[0].nombre):''}<div class="mu">${esc(CAP(mu.join(', ')))}</div></div>
+    h+=`<section class="pHero"><div class="pEst"><p>${!r.e.ok?'Próxima: '+r.e.cu.replace('el ',''):r.e.extra?'Día extra':r.e.recupera?'Día por reponer':r.e.libre&&(asigHoy().length||(r.dias?.length&&!r.dias.includes(hoyDow())))?'Tu siguiente rutina':'Rutina de hoy'}</p><h2 ${r.nombre.length>22?'style="font-size:25px"':''}>${esc(r.nombre)}</h2>${exs[0]?fig(exs[0].nombre):''}<div class="mu">${esc(CAP(mu.join(', ')))}</div></div>
      <div class="pie"><div class="pD num"><span><b>${min}<i>min</i></b>aproximado</span><span><b>${exs.length}</b>ejercicios</span><span><b>${series}</b>series</span></div>
      ${r.e.ok?`<button class="btn primary go block" onclick="iniciar('asig',${J(r.id)})">${IC.play} Empezar</button>`:`<div class="notice" style="color:var(--fg);text-align:center">${r.e.hecha?'Ya hiciste la de hoy. ':''}Se abre ${r.e.cu}</div>`}${ult?`<span class="small">La última vez, ${hace(ult.fecha)}: <b style="color:var(--fg)">${kg(ult.volumen)} kg en ${ult.min} min</b></span>`:''}${n?`<span class="small" style="color:var(--warn)">${n} ejercicio${n>1?'s cargan':' carga'} zonas que debes cuidar. Al empezar te damos alternativas.</span>`:''}</div></section>`;
     if(r.nota)h+=`<section class="card pNota"><img src="${ENTRENA.foto}" alt=""><div><span class="small">${ENTRENA.corto} te dice</span><p>${esc(r.nota)}</p></div></section>`}
-  else if(!r)h+=`<section class="card"><h2>Génesis aún no te asigna rutina</h2><span class="small">Mientras tanto puedes entrenar por tu cuenta.</span>${S.ses?'':`<button class="btn primary go" onclick="iniciar('libre')">${IC.play} Entrenamiento libre</button>`}</section>`;
+  else if(!r)h+=`<section class="card"><h2>Génesis aún no te asigna rutina</h2><span class="small">Mientras tanto puedes entrenar por tu cuenta.</span>${S.ses?'':diaAbierto()?`<button class="btn primary go" onclick="iniciar('libre')">${IC.play} Entrenamiento libre</button>`:`<div class="notice" style="color:var(--fg);text-align:center">Tu próximo día es ${proxDia().replace('el ','')}</div>`}</section>`;
   if(H.length)h+=sec('Tu semana',`<button onclick="irA('progreso')">Ver progreso</button>`)+semana(H);
   h+=tarjetaMeta()+tarjetaProxima();
   if(r)h+=sec(r.e.ok?'Ejercicios de hoy':'Ejercicios',`<span>${exs.length}</span>`)+filasEj(exs);
@@ -1023,7 +1045,7 @@ function vHoy(){const H=S.hist,nom=(S.perfil?.alias||S.meName||'').split(' ')[0]
   h+=tarjetaPideResena()+tarjetaRetos()+tarjetaDolor();
   const otras=S.asig.filter(a=>a.id!==r?.id);
   h+=sec('Otras rutinas',`<button onclick="nuevaRutina('rutina')">+ Crear</button>`)+otras.map(a=>filaRutina(a,'asig','de Génesis')).join('')+S.rut.map(a=>filaRutina(a,'rut','tuya')).join('');
-  if(r&&!S.ses)h+=`<button class="btn ghost block" onclick="iniciar('libre')">Entrenamiento libre</button>`;
+  if(r&&!S.ses&&diaAbierto())h+=`<button class="btn ghost block" onclick="iniciar('libre')">Entrenamiento libre</button>`;
   if(planVigente(S.acceso)&&!pronto)h+=tarjetaPlan();
   return h+'</div>'}
 function filaRutina(a,tipo,quien){const exs=a.ejercicios||[];
@@ -1051,6 +1073,7 @@ function iniciar(tipo,id){
   if(S.modo==='cliente'&&restringido())return toast('No tienes sesiones ni un plan al día. Compra para empezar la rutina.');
   if(S.ses){abrirSesion();return toast('Ya tienes un entrenamiento en curso')}
   if(tipo==='asig'&&S.asig.some(x=>x.id===id)){const e=estadoRut(S.asig.find(x=>x.id===id));if(!e.ok)return toast(e.t)}
+  else if(S.modo==='cliente'&&!diaAbierto())return toast(`Hoy no es uno de tus días. Te toca ${proxDia()}.`);
   const r=tipo==='asig'?S.asig.find(x=>x.id===id):tipo==='rut'?S.rut.find(x=>x.id===id):{nombre:'Entrenamiento libre',ejercicios:[]};if(!r)return;
   S.ses={rutina:r.nombre,asig:tipo==='asig'?id:'',inicio:Date.now(),descFin:0,descTotal:0,
     ejercicios:(r.ejercicios||[]).map(e=>{const modo=e.modo||modoDe(e.nombre);
@@ -1842,10 +1865,10 @@ function sesDe(c,a){const x=c?.ses||{},ap=a?.sesAprob||{},re=a?.sesRech||{};
   const an=a?.sesAnul||{},log=[...(a?.sesLog||[]).map(l=>({...l,g:1})),...(x.log||[])].map(l=>an[l.id]?{...l,anul:1}:l).sort((p,q)=>q.t-p.t);
   const us=log.filter(l=>!l.anul).length;
   // Cada sesión usada sale del paquete que vence primero entre los que servían ese día. Lo que no cabe en ninguno se debe.
-  const lotes=[...(a?.sesCompradas?[{c:+a.sesCompradas,v:Infinity}]:[]),...Object.values(ap).filter(v=>+v?.c>0).map(v=>({c:+v.c,v:v.v||Infinity}))].map(l=>({...l,q:l.c})).sort((p,q)=>p.v-q.v);
+  const lotes=[...(a?.sesCompradas?[{c:+a.sesCompradas,v:Infinity,f:0}]:[]),...Object.values(ap).filter(v=>+v?.c>0).map(v=>({c:+v.c,v:v.v||Infinity,f:v.f||v.t||0,cor:!!v.cortesia}))].map(l=>({...l,q:l.c})).sort((p,q)=>p.v-q.v);
   let debe=0;for(const l of log.filter(l=>!l.anul).reverse()){const b=lotes.find(b=>b.q>0&&b.v>=l.t);if(b)b.q--;else debe++}
-  const ya=Date.now(),viv=lotes.filter(l=>l.v>=ya),quedan=viv.reduce((n,l)=>n+l.q,0),prox=viv.find(l=>l.q>0&&l.v<Infinity),muertos=lotes.filter(l=>l.v<ya&&l.q>0);
-  return{comp,us,rest:quedan-debe,tot:viv.reduce((n,l)=>n+l.c,0)||comp,log,ult:log.find(l=>!l.anul),paq,pend:paq.find(p=>p.estado==='pend')||null,
+  const ya=Date.now(),viv=lotes.filter(l=>l.v>=ya),quedan=viv.reduce((n,l)=>n+l.q,0),paga=viv.filter(l=>l.q>0&&!l.cor),prox=viv.find(l=>l.q>0&&l.v<Infinity),muertos=lotes.filter(l=>l.v<ya&&l.q>0);
+  return{comp,us,rest:quedan-debe,pagas:Math.max(0,paga.reduce((n,l)=>n+l.q,0)-debe),desde:paga.length?Math.min(...paga.map(l=>l.f)):0,tot:viv.reduce((n,l)=>n+l.c,0)||comp,log,ult:log.find(l=>!l.anul),paq,pend:paq.find(p=>p.estado==='pend')||null,
     vence:prox?{t:prox.v,n:viv.filter(l=>l.v===prox.v).reduce((n,l)=>n+l.q,0)}:null,
     perdidas:muertos.reduce((n,l)=>n+l.q,0),vencio:muertos.at(-1)?.v||0}}
 const nSes=n=>`${n} sesi${n===1?'ón':'ones'}`;
@@ -1873,13 +1896,20 @@ function tarjetaSesiones(){if(S.esOwner||!S.perfil)return'';const s=sesDe(S.perf
   return `<section class="card line" ${s.comp&&s.rest<=0&&!s.pend?'style="border-color:var(--warn)"':''}><div class="row between"><b>Tus sesiones con ${nom}</b>${s.us?`<span class="small">${s.us} usada${s.us===1?'':'s'}</span>`:''}</div>
    ${s.comp?`<div class="row" style="align-items:baseline;gap:8px"><span class="big num" style="font-size:44px">${Math.max(0,s.rest)}</span><span class="small">de ${s.tot} te quedan</span></div>
      <div class="prog"><i style="width:${Math.min(100,Math.max(0,s.tot-s.rest)/s.tot*100)}%"></i></div>${s.vence?`<span class="small">${venceTxt(s)}</span>`:''}${s.perdidas?`<span class="small">${perdidasTxt(s)}</span>`:''}${s.ult?`<span class="small">Última: <b style="color:var(--fg)">${fechaHora(s.ult.t)}</b></span>`:''}`
-    :s.pend?'':`<span class="small">Compra tu paquete de ${SES_MIN} a ${SES_MAX} sesiones. Tienes 1 mes para usarlas desde que ${nom} confirme el pago.</span>`}
-   ${s.rest>0?`<span class="small">${nom} marca cada sesión cuando entrenas con ella.</span>`:''}
+    :s.pend?'':`<span class="small">Compra tu paquete de ${SES_MIN} a ${SES_MAX} sesiones. Duran 1 mes o una quincena, según lo que acuerdes con ${nom}.</span>`}
+   ${s.rest>0&&diasTxt(S.acceso)?`<span class="small">Tus días: <b style="color:var(--fg)">${diasTxt(S.acceso)}</b>. Si faltas uno, lo repones antes de que venzan.</span>`:''}${s.rest>0?`<span class="small">${nom} marca cada sesión cuando entrenas con ella.</span>`:''}
    ${s.pend?`<div class="card line" style="border-color:var(--gold);background:var(--gold-bg);padding:12px;gap:4px"><b>${queCompra(s.pend)} · ${estadoCompra(s.pend)}</b><span class="small" style="color:var(--fg)">${esc(METODOS[s.pend.m]||'')} · ${fechaHora(s.pend.t)}. Te avisamos aquí cuando ${nom} confirme el pago.</span>${btnCancelar(s.pend)}</div>`:''}
    ${s.comp&&s.rest<=0&&!s.pend?`<div class="notice" style="color:var(--fg)">${s.rest<0?`Debes ${nSes(-s.rest)}.`:s.vencio>(s.ult?.t||0)?'Tu paquete de sesiones venció.':'Se te acabaron las sesiones.'} Compra otro paquete para seguir.</div>`:''}
    <button class="btn block ${s.rest>0?'ghost':'primary'}" onclick="abrirCompra()" ${s.pend?'disabled':''}>${s.pend?'Compra en espera':'Comprar sesiones'}</button>
    ${s.log.length?`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0;color:var(--accent)">Ver mis sesiones (${s.us})</summary>${listaSesiones(s)}<span class="small">¿Ves un error? Escríbele a ${nom} por el chat para que la anule.</span></details>`:''}
    ${s.paq.length?`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0;color:var(--accent)">Mis compras (${s.paq.length})</summary>${listaCompras(s)}</details>`:''}</section>`}
+// Días de entreno de un cliente con sesiones: los que programó Génesis o, si no, los de sus rutinas.
+const listaY=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' y '+L.at(-1);
+const diasTxt=a=>a?.dias?.length&&!planLibre(a)?listaY(a.dias.map(d=>NOMDIA[d])):'';
+const diasPrevios=cid=>accesoDe(cid)?.dias||[...new Set((S.asigDe?.[cid]||[]).flatMap(a=>a.dias||[]))].sort();
+const chipsDias=(on,fn)=>`<div class="chips" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">${LETRAS.map((l,i)=>`<button type="button" class="chip" aria-pressed="${on.includes(i)}" aria-label="${NOMDIA[i]}" onclick="${fn}(${i})" style="min-width:0;padding:0">${l}</button>`).join('')}</div>`;
+const conDia=(L,i)=>(L.includes(i)?L.filter(x=>x!==i):[...L,i]).sort();
+const finQuincena=t=>finDia(t+15*DIA);
 const mismoDia=(a,b)=>new Date(a).toDateString()===new Date(b).toDateString();
 // Génesis marcó hoy la última sesión y el cliente todavía no la entrena: puede entrenar esa, y solo esa. Al guardar el entreno se cierra.
 const sesionHoy=(c,a)=>c?.ultimo&&mismoDia(c.ultimo,Date.now())?null:sesDe(c,a).log.find(l=>l.g&&!l.anul&&mismoDia(l.t,Date.now()))||null;
@@ -1889,9 +1919,9 @@ function abrirCompra(pl){if(sesDe(S.perfil,S.acceso).pend)return toast(`Ya tiene
   if(k.m==='sinpe'&&!cfg.sinpe)k.m='efectivo';
   abrirHoja(`<div class="row between"><h2>${k.pl?'Comprar plan':'Comprar sesiones'}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
    <div class="body"><span class="lbl">¿Qué quieres comprar?</span><div class="chips planes" role="radiogroup">${[['',`Sesiones <span>${colones(PRECIO_SESION)} c/u</span>`],['eva',`Evaluación más rutina <span>${colones(PLANES.eva.p)}/mes</span>`],['rut',`Rutina <span>${colones(PLANES.rut.p)}/mes</span>`]].map(([v,l])=>`<button class="chip" role="radio" aria-checked="${k.pl===v}" aria-pressed="${k.pl===v}" onclick="abrirCompra('${v}')">${l}</button>`).join('')}</div>
-   ${k.pl?`<div class="notice" style="color:var(--fg)"><b>${PLANES[k.pl].n}</b><br>${PLANES[k.pl].d}<br>Dura 1 mes desde que ${ENTRENA.corto} confirme tu pago. Puedes tener hasta 2 meses pagados.</div>`:`<span class="lbl">¿Cuántas sesiones? (de ${SES_MIN} a ${SES_MAX})</span><div class="chips">${[1,4,8,12,16,20].map(c=>`<button class="chip" aria-pressed="${k.c===c}" onclick="S.compra.c=${c};abrirCompra()">${c}</button>`).join('')}</div>
+   ${k.pl?`<div class="notice" style="color:var(--fg)"><b>${PLANES[k.pl].n}</b><br>${PLANES[k.pl].d}<br>Dura 1 mes desde que ${ENTRENA.corto} confirme tu pago, y entrenas las veces que quieras. Puedes tener hasta 2 meses pagados.</div>`:`<span class="lbl">¿Cuántas sesiones? (de ${SES_MIN} a ${SES_MAX})</span><div class="chips">${[1,4,8,12,16,20].map(c=>`<button class="chip" aria-pressed="${k.c===c}" onclick="S.compra.c=${c};abrirCompra()">${c}</button>`).join('')}</div>
    <div class="field"><label class="lbl" for="cp-c">Otra cantidad</label><input class="input num" id="cp-c" type="number" inputmode="numeric" min="${SES_MIN}" max="${SES_MAX}" value="${k.c}" onchange="S.compra.c=Math.max(${SES_MIN},Math.min(${SES_MAX},Math.round(+this.value||${SES_MIN})));setTimeout(abrirCompra)"></div>
-   <div class="notice" style="color:var(--fg)">Tienes <b>1 mes</b> para usarlas desde que ${ENTRENA.corto} confirme tu pago. Las que no uses en ese mes se vencen.</div>`}
+   <div class="notice" style="color:var(--fg)">Duran <b>1 mes o una quincena</b>, según lo que acuerdes con ${ENTRENA.corto}, desde que confirme tu pago. Entrenas los días que ella te programe. Las que no uses a tiempo se vencen.</div>`}
    <div class="tile" style="background:var(--raise)"><span class="tiny">Vas a comprar</span><span class="big" style="font-size:26px">${k.pl?PLANES[k.pl].n+' · '+colones(total):`${k.c} sesiones${precio?' · '+colones(total):''}`}</span>${k.pl?'<span class="tiny">Pago mensual</span>':precio?`<span class="tiny">${k.c} × ${colones(precio)}</span>`:''}</div>
    <span class="lbl">¿Cómo pagas?</span><div class="chips" role="radiogroup">${Object.entries(METODOS).filter(([m])=>!['genesis','cortesia'].includes(m)&&(m!=='sinpe'||cfg.sinpe)).map(([m,l])=>`<button class="chip" role="radio" aria-checked="${k.m===m}" aria-pressed="${k.m===m}" onclick="S.compra.m='${m}';abrirCompra()">${l}</button>`).join('')}</div>
    ${k.m==='sinpe'?`<div class="grid2"><button class="tile" style="border:0;text-align:left;color:var(--fg);background:var(--raise)" onclick="copiar(${J(String(cfg.sinpe).replace(/\D/g,''))},'Número copiado')"><span class="tiny">SINPE · toca para copiar</span><b style="font-size:20px">${esc(telFmt(cfg.sinpe))}</b><span class="tiny">${esc(cfg.titular||ENTRENA.nombre)}</span></button>
@@ -1919,21 +1949,28 @@ async function cancelarCompra(id,b){if(!b.dataset.ok){b.dataset.ok=1;b.textConte
   w.set(S.db.collection(BASE()+'/mensajes').doc('m'+uid()),m);
   if(!await escribir(()=>w.commit(),'Compra cancelada'))b.disabled=false}
 /* Coach: confirma o rechaza el pago; el uso solo lo ve */
-function cajaCompraPend(c){const s=sesCli(c),p=s.pend;if(!p)return'';
+/* Lo que Génesis elige al confirmar sesiones: cuántas, si cubren un mes o una quincena y los días de entreno. Propone lo del paquete anterior. */
+function confDe(c,p){if(S.conf?.id!==p.id){const u=Object.values(accesoDe(c.id)?.sesAprob||{}).filter(v=>v?.c&&!v.cortesia).sort((a,b)=>b.t-a.t)[0];S.conf={id:p.id,n:p.c,per:u?.per||'mes',dias:diasPrevios(c.id)}}return S.conf}
+const hastaConf=per=>per==='quin'?finQuincena(Date.now()):unMesDespues(Date.now());
+const cfDia=i=>{S.conf.dias=conDia(S.conf.dias,i);S.conf.toc=1;render()};
+function cajaCompraPend(c){const s=sesCli(c),p=s.pend;if(!p)return'';const k=p.pl?null:confDe(c,p);if(k&&!k.toc)k.dias=diasPrevios(c.id);
   return `<section class="card line" style="border-color:var(--gold);background:var(--gold-bg)"><div class="row between"><b>Compra por confirmar</b><span class="small">${fechaHora(p.t)}</span></div>
    <span class="big" style="font-size:26px">${p.pl?`Plan ${planTxt(p.pl)} · ${colones(PLANES[p.pl]?.p)}`:`${p.c} sesiones · ${colones(p.c*PRECIO_SESION)}`}</span>
    <span class="small" style="color:var(--fg)">${esc(METODOS[p.m]||p.m)}${p.ref?' · ref. '+esc(p.ref):''}</span>
    ${p.comp?`<button class="btn ghost block" onclick="verComprobante(${J(c.id)},${J(p.comp)})">Ver comprobante</button>`:''}
-   ${p.pl?`<span class="small" style="color:var(--fg)">Al aceptar, su plan queda activo 1 mes.</span>`:`<span class="small" style="color:var(--fg)">Al aceptar, tiene 1 mes para usarlas: hasta el ${fechaLarga(unMesDespues(Date.now()))}.</span><div class="field"><label class="lbl" for="ac-${esc(c.id)}">Sesiones que vas a confirmar</label><input class="input num" id="ac-${esc(c.id)}" type="number" inputmode="numeric" min="1" max="${SES_AJ_MAX}" value="${p.c}"><span class="tiny">Si te pagó menos, cambia el número antes de aceptar.</span></div>`}
+   ${p.pl?`<span class="small" style="color:var(--fg)">Al aceptar, tiene acceso 1 mes: entrena las veces que quiera.</span>`:`<div class="field"><label class="lbl" for="ac-${esc(c.id)}">Sesiones que vas a confirmar</label><input class="input num" id="ac-${esc(c.id)}" type="number" inputmode="numeric" min="1" max="${SES_AJ_MAX}" value="${esc(k.n)}" oninput="S.conf.n=this.value"><span class="tiny">Si te pagó menos, cambia el número antes de aceptar.</span></div>
+    <div class="stack s8"><span class="lbl">¿Qué cubre este pago?</span><div class="chips" role="radiogroup">${[['mes','Un mes'],['quin','Una quincena']].map(([v,l])=>`<button class="chip" role="radio" aria-checked="${k.per===v}" aria-pressed="${k.per===v}" onclick="S.conf.per='${v}';render()">${l}</button>`).join('')}</div><span class="small" style="color:var(--fg)">Puede usarlas hasta el <b>${fechaLarga(hastaConf(k.per))}</b>.</span></div>
+    <div class="stack s8"><span class="lbl">¿Qué días entrena por semana?</span>${chipsDias(k.dias,'cfDia')}<span class="small">Su rutina se abre solo esos días. Si falta uno, lo repone antes del vencimiento.</span></div>`}
    <div class="grid2"><button class="btn primary" onclick="aceptarCompra(${J(c.id)},${J(p.id)},this)">Aceptar pago</button><button class="btn danger" onclick="rechazarCompra(${J(c.id)},${J(p.id)},this)">Rechazar</button></div>
    <span class="small">Al aceptar, ${p.pl?'empieza el plan':'las sesiones empiezan a contar'} para ${esc(nombreCliente(c))}.</span></section>`}
 async function aceptarCompra(cid,id,b){const c=S.clientes.find(x=>x.id===cid),p=sesCli(c||{id:cid}).paq.find(x=>x.id===id);if(!p)return;const del=firebase.firestore.FieldValue.delete();
   if(p.pl)return aceptarPlan(cid,c,p);
-  const inp=b?.closest('section')?.querySelector('input'),n=inp?Math.round(+inp.value):p.c;
+  const k=confDe(c,p),n=Math.round(+k.n);
   if(!(n>=1&&n<=SES_AJ_MAX))return toast(`Escribe un número de 1 a ${SES_AJ_MAX}`);
-  const v=unMesDespues(Date.now());
-  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAprob:{[id]:{c:n,t:Date.now(),f:Date.now(),v,m:n*PRECIO_SESION}},alias:aliasDe(cid)},{merge:true});
-    await avisarCliente(cid,`Confirmé tu pago de ${nSes(n)}${n!==p.c?` (habías pedido ${p.c})`:''}. Tienes hasta el ${fechaLarga(v)} para usar${n===1?'la':'las'}.`);
+  if(!k.dias.length)return toast('Elige qué días entrena por semana');
+  const v=hastaConf(k.per),dias=k.dias,otros=String(dias)!==String(accesoDe(cid)?.dias||'');
+  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAprob:{[id]:{c:n,t:Date.now(),f:Date.now(),v,per:k.per,m:n*PRECIO_SESION}},dias,...(otros?{diasT:Date.now()}:{}),alias:aliasDe(cid)},{merge:true});
+    await avisarCliente(cid,`Confirmé tu pago de ${nSes(n)}${n!==p.c?` (habías pedido ${p.c})`:''}. Tienes hasta el ${fechaLarga(v)} para usar${n===1?'la':'las'}. Tus días de entreno: ${listaY(dias.map(d=>NOMDIA[d]))}.`);
     if(p.comp){await S.db.doc(`clientes/${cid}/comprobantes/${p.comp}`).update({estado:'aprobado',revisado:Date.now()}).catch(()=>{});if(c?.compPend?.id===p.comp)await S.db.doc('clientes/'+cid).update({compPend:del})}},
     `Pago confirmado: ${n} sesi${n===1?'ón activa':'ones activas'}`)}
 async function rechazarCompra(cid,id,b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para rechazar';return}
@@ -2032,17 +2069,33 @@ async function registrarPlan(cid,k,b){if(topePlan(accesoDe(cid)))return avisoTop
   await escribir(async()=>{await S.db.doc('acceso/'+cid).set({pagoHasta:hasta,ultPago:Date.now(),plan:k,planReg:{['r'+uid()]:{pl:k,t:Date.now(),m:PLANES[k].p}},alias:aliasDe(cid)},{merge:true});
     await avisarCliente(cid,`Registré tu pago del plan ${planTxt(k)}. Está activo hasta el ${fechaLarga(hasta)}.`)},`Plan activo hasta el ${fechaLarga(hasta)}`)}
 async function autorizar(cid,on){await escribir(()=>S.db.doc('acceso/'+cid).set({autorizado:on,alias:aliasDe(cid)},{merge:true}),on?'Autorizado: ya puede entrenar':'Autorización quitada')}
+/* Días de entreno por semana y qué rutina toca cada día */
+function abrirPrograma(cid){const R=S.asigDe?.[cid]||[],D=diasPrevios(cid);S.prog={cid,dias:[...D],rut:Object.fromEntries(D.map(d=>[d,R.find(a=>a.dias?.includes(d))?.id||'']))};pintarPrograma()}
+const pgDia=i=>{S.prog.dias=conDia(S.prog.dias,i);pintarPrograma()};
+function pintarPrograma(){const g=S.prog,R=S.asigDe?.[g.cid]||[],n=nombreCliente(S.clientes.find(c=>c.id===g.cid)||{});
+  abrirHoja(`<div class="row between"><h2>Días de ${esc(n)}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
+   <div class="body"><span class="lbl">¿Qué días entrena por semana?</span>${chipsDias(g.dias,'pgDia')}
+   ${R.length?g.dias.map(d=>`<div class="field"><label class="lbl" for="pg-${d}">${CAP(NOMDIA[d])}</label><select class="input" id="pg-${d}" onchange="S.prog.rut[${d}]=this.value"><option value="">La que siga, por turnos</option>${R.map(a=>`<option value="${esc(a.id)}" ${g.rut[d]===a.id?'selected':''}>${esc(a.nombre)}</option>`).join('')}</select></div>`).join(''):'<div class="notice" style="color:var(--fg)">Todavía no tiene rutina. Asígnale una para que la vea esos días.</div>'}
+   <span class="small">Su rutina se abre solo esos días, una por día. Si falta uno, lo repone antes de que venza su paquete.</span>
+   <button class="btn primary go" id="pg-ok" onclick="guardarPrograma()">Guardar días</button></div>`)}
+async function guardarPrograma(){const g=S.prog,cid=g.cid,R=S.asigDe?.[cid]||[];if(!g.dias.length)return toast('Elige al menos un día');$('#pg-ok').disabled=true;
+  const nuevos=R.map(a=>({...a,dias:g.dias.filter(d=>g.rut[d]===a.id)}));
+  const ok=await escribir(async()=>{const w=S.db.batch();w.set(S.db.doc('acceso/'+cid),{dias:g.dias,...(String(g.dias)!==String(accesoDe(cid)?.dias||'')?{diasT:Date.now()}:{}),alias:aliasDe(cid)},{merge:true});
+    nuevos.forEach((a,i)=>{if(String(a.dias)!==String(R[i].dias||''))w.update(S.db.doc(`clientes/${cid}/asignadas/${a.id}`),{dias:a.dias})});await w.commit();
+    await avisarCliente(cid,`Tus días de entreno: ${listaY(g.dias.map(d=>NOMDIA[d]))}.`)},'Días guardados. Le avisamos por el chat.');
+  if(ok){S.asigDe[cid]=nuevos;cerrarHoja();render()}else $('#pg-ok').disabled=false}
 function cardSesionesCoach(c,n){const s=sesCli(c),p=estadoSes(c),a=accesoDe(c.id);
   return `<section class="card"><div class="row between"><b>Sesiones</b><span class="pill ${p.cls}">${p.t}</span></div>
    ${s.comp?`<div class="row" style="align-items:baseline;gap:8px"><span class="big num" style="font-size:44px;${s.rest<0?'color:var(--danger)':''}">${s.rest<0?'−'+(-s.rest):s.rest}</span><span class="small">${s.rest<0?'usadas sin pagar':'de '+s.tot+' restantes'} · ${s.us} usada${s.us===1?'':'s'}</span></div>
      <div class="prog"><i style="width:${Math.min(100,Math.max(0,s.tot-s.rest)/s.tot*100)}%"></i></div>${s.vence?`<span class="small">${venceTxt(s)}</span>`:''}${s.perdidas?`<span class="small">${perdidasTxt(s)}</span>`:''}${s.ult?`<span class="small">Última: <b style="color:var(--fg)">${fechaHora(s.ult.t)}</b></span>`:''}`
     :`<span class="small">${esc(n)} todavía no tiene sesiones confirmadas.</span>`}
+   ${s.pagas?`<div class="list-row"><div class="grow"><b>Días de entreno</b><div class="small" style="${diasPrevios(c.id).length?'':'color:var(--warn)'}">${diasPrevios(c.id).length?CAP(listaY(diasPrevios(c.id).map(d=>NOMDIA[d]))):'Sin programar: entrena cualquier día'}</div></div><button class="btn sm ghost" onclick="abrirPrograma(${J(c.id)})">${diasPrevios(c.id).length?'Cambiar días':'Programar días'}</button></div>`:''}
    ${s.comp?`${sinMarcar(c)?`<div class="notice" style="color:var(--fg)">Entrenó el ${fechaHora(c.ultimo)}${c.ultTitulo?' («'+esc(c.ultTitulo)+'»)':''} y ese día no tiene sesión marcada.</div>`:''}<button class="btn ${s.rest>0?'primary':'ghost'} go" onclick="abrirMarcar(${J(c.id)},${sinMarcar(c)})">Marcar sesión</button>`:''}
    ${s.log.length?`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0">Sesiones usadas (${s.us})</summary>${listaSesiones(s,c.id)}</details>`:''}
    ${s.paq.length?`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0">Compras (${s.paq.length})</summary>${listaCompras(s,c.id)}</details>`:''}
    ${comprasAjustables(c).length?`<button class="btn ghost block" onclick="abrirAjuste(${J(c.id)})">Ajustar o anular compras</button>`:''}
    ${a?.bloqueado?`<button class="btn ghost block" onclick="suspender(${J(c.id)},false)">Reactivar acceso</button>`:`<button class="btn danger block" onclick="suspender(${J(c.id)},true,this)">Suspender acceso ya</button>`}
-   <span class="small">${esc(n)} compra de ${SES_MIN} a ${SES_MAX} sesiones y tiene 1 mes para usarlas. Tú confirmas cada pago y marcas cada sesión aquí; le avisamos por el chat.</span></section>`}
+   <span class="small">${esc(n)} compra de ${SES_MIN} a ${SES_MAX} sesiones. Al confirmar el pago eliges si cubre un mes o una quincena, y qué días entrena. Tú marcas cada sesión aquí; le avisamos por el chat.</span></section>`}
 async function verComprobante(cid,id){let d;try{d=(await S.db.doc(`clientes/${cid}/comprobantes/${id}`).get()).data()}catch(e){}if(!d)return toast('No se encontró el comprobante');
   const c=S.clientes.find(x=>x.id===cid);
   abrirHoja(`<div class="row between"><h2>Comprobante de ${esc(nombreCliente(c||{}))}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
@@ -2200,7 +2253,7 @@ function detResumen(d,c,n){const dl=dolorDe(c),a=accesoDe(d.id),H=d.hist,mt=d.id
   {const q=(S.resenas||[]).find(x=>x.id===d.id);if(q)h+=`<section class="card"><b>Cómo te calificó</b>${resenaHTML(q)}</section>`}
   h+=dl?`<section class="card line" style="border-color:var(--danger)"><div class="row between"><b>Reporta dolor</b><span class="small">${hace(dl.fecha)}</span></div><div style="max-width:240px;margin:0 auto;width:100%">${mapaMusculos([],{color:m=>dl.z[m]?COLD[dl.z[m]]:'var(--m-off)'})}</div><span class="small" style="color:var(--fg)">${esc(zonasTxt(dl.z))}</span>${dl.nota?`<span class="small">«${esc(dl.nota)}»</span>`:''}<span class="small">En sus entrenos le marcamos los ejercicios que cargan esas zonas y le damos alternativas.</span></section>`:'';
   if(d.id!==S.me)h+=`<section class="card"><div class="row between"><b>Progresión automática</b><button class="switch" role="switch" aria-checked="${a?.progAuto!==false}" aria-label="Progresión automática" onclick="toggleProg(${J(d.id)},${a?.progAuto===false})"><i></i></button></div><span class="small">${a?.progAuto!==false?'Al empezar cada entreno, la app le sugiere subir el peso cuando completó las reps con RPE 8 o menos.':'Apagada: usa siempre el peso que pusiste en la rutina.'}</span></section>`;
-  h+=`<section class="card"><b>Rutinas asignadas</b>${d.asig.length?d.asig.map(a=>`<div class="list-row"><div class="grow"><b>${esc(a.nombre)}</b><div class="small">${(a.ejercicios||[]).length} ejercicios · ${a.dias?.length?a.dias.map(x=>NOMDIA[x]).join(', '):'en rotación'}${a.nota?' · «'+esc(a.nota)+'»':''}</div></div><button class="btn sm ghost" onclick="editarRutina(${J(a.id)},'asignada')">Ajustar</button><button class="iconbtn" onclick="desasignar(${J(d.id)},${J(a.id)},this)" aria-label="Quitar ${esc(a.nombre)}">${IC.x}</button></div>`).join('')+'<span class="small">Hace máximo una por día, en sus días. Si falta, la recupera otro día de esa semana. «Ajustar» cambia la rutina solo para este cliente.</span>'+(d.id===S.me?'':a?.extra&&mismoDia(a.extra,Date.now())?`<div class="notice" style="color:var(--fg)">Hoy le abriste un día extra: puede hacer una rutina más.</div>`:`<button class="btn ghost block" onclick="diaExtra(${J(d.id)},this)">Abrir un día extra hoy</button>`):'<span class="small">Sin rutinas asignadas. Asígnale una para que la vea en «Hoy».</span>'}</section>`;
+  h+=`<section class="card"><b>Rutinas asignadas</b>${d.asig.length?d.asig.map(a=>`<div class="list-row"><div class="grow"><b>${esc(a.nombre)}</b><div class="small">${(a.ejercicios||[]).length} ejercicios · ${a.dias?.length?a.dias.map(x=>NOMDIA[x]).join(', '):'en rotación'}${a.nota?' · «'+esc(a.nota)+'»':''}</div></div><button class="btn sm ghost" onclick="editarRutina(${J(a.id)},'asignada')">Ajustar</button><button class="iconbtn" onclick="desasignar(${J(d.id)},${J(a.id)},this)" aria-label="Quitar ${esc(a.nombre)}">${IC.x}</button></div>`).join('')+'<span class="small">'+(d.id===S.me?'':planLibre(a)?'Tiene acceso libre: entrena cuando quiera, y los días son una guía. ':'Con sesiones hace una por día, en sus días. Si falta, la repone antes de que venza su paquete. ')+'«Ajustar» cambia la rutina solo para este cliente.</span>'+(d.id===S.me||planLibre(a)?'':a?.extra&&mismoDia(a.extra,Date.now())?`<div class="notice" style="color:var(--fg)">Hoy le abriste un día extra: puede hacer una rutina más.</div>`:`<button class="btn ghost block" onclick="diaExtra(${J(d.id)},this)">Abrir un día extra hoy</button>`):'<span class="small">Sin rutinas asignadas. Asígnale una para que la vea en «Hoy».</span>'}</section>`;
   h+=`<section class="card"><b>Últimos entrenamientos</b>${d.hist.length?d.hist.slice(0,10).map(x=>`<details class="hrow" data-h="${esc(x.id)}"><summary><div class="grow"><b>${esc(x.titulo)}</b>${x.prs?.length?' <span class="pill pr">'+x.prs.length+' récord'+(x.prs.length>1?'s':'')+'</span>':''}<div class="small">${new Date(x.fecha).toLocaleDateString('es-CR',{weekday:'short',day:'numeric',month:'short'})} · ${x.min} min · ${x.series} series · ${kg(x.volumen)} kg</div>${x.nota?`<div class="small" style="color:var(--fg)">«${esc(x.nota)}»</div>`:''}</div></summary>
      <div class="small" style="line-height:1.6">${(x.detalle||[]).map(e=>`<b style="color:var(--fg)">${esc(e.nombre)}</b> ${esc(setsTxt(e.sets))}`).join('<br>')}</div>
      <button class="btn sm ghost" style="margin:8px 0 10px" onclick="comentarEntreno(${J(d.id)},${J(x.titulo)},${x.fecha})">${IC.chat} Comentar este entreno</button></details>`).join(''):'<span class="small">Todavía no registra entrenamientos.</span>'}</section>`;
@@ -2337,7 +2390,7 @@ function vElegirPlan(r){const a=S.acceso||{},nom=ENTRENA.corto,s=sesDe(S.perfil,
   let h=`<div class="stack" style="padding-top:14px">${rutinasCerradas(s)}${gen(r==='vencido'?'Renueva tu plan':'Elige tu plan','Entrena con '+nom,esp())}
    <p class="small" style="font-size:15px">${motivo}</p>${S.ses&&r==='vencido'?`<button class="btn primary go" onclick="abrirSesion()">${IC.play} Terminar mi entreno en curso</button>`:''}`;
   if(s.pend)h+=`<section class="card line" style="border-color:var(--gold);background:var(--gold-bg)"><b>${queCompra(s.pend)} · ${estadoCompra(s.pend)}</b><span class="small" style="color:var(--fg)">${esc(METODOS[s.pend.m]||'')} · ${fechaHora(s.pend.t)}<br>Te avisamos aquí cuando ${nom} lo confirme.</span>${btnCancelar(s.pend)}</section>`;
-  else{h+=`<section class="card line"><div class="row between" style="align-items:baseline"><b style="font-size:18px">Sesiones con ${nom}</b><span style="white-space:nowrap"><b class="num" style="font-size:22px">${colones(PRECIO_SESION)}</b><span class="small"> c/u</span></span></div><span class="small">Entrenamientos presenciales. Compras de ${SES_MIN} a ${SES_MAX} y tienes 1 mes para usarlas.</span><button class="btn primary" onclick="abrirCompra('')">Comprar sesiones</button></section>`;
+  else{h+=`<section class="card line"><div class="row between" style="align-items:baseline"><b style="font-size:18px">Sesiones con ${nom}</b><span style="white-space:nowrap"><b class="num" style="font-size:22px">${colones(PRECIO_SESION)}</b><span class="small"> c/u</span></span></div><span class="small">Entrenamientos presenciales. Compras de ${SES_MIN} a ${SES_MAX}, por un mes o una quincena, y entrenas los días que te programe.</span><button class="btn primary" onclick="abrirCompra('')">Comprar sesiones</button></section>`;
     h+=Object.entries(PLANES).map(([k,pl])=>`<section class="card line"><div class="row between" style="align-items:baseline"><b style="font-size:18px">${pl.n}</b><span style="white-space:nowrap"><b class="num" style="font-size:22px">${colones(pl.p)}</b><span class="small"> /mes</span></span></div><span class="small">${pl.d}</span><button class="btn primary" onclick="abrirCompra('${k}')">Elegir ${pl.n}</button></section>`).join('')}
   h+=`<section class="card"><b>¿Dudas? Escríbele a ${nom}</b>${hiloHTML(S.msgs)}${cajaMsg(S.me)}</section>`;
   return h+'</div>'}
@@ -2358,6 +2411,12 @@ async function eliminarCliente(cid,b){if(!b.dataset.ok){b.dataset.ok=1;b.textCon
     if(!S.sinReglasResenas)await S.db.doc('resenas/'+cid).delete();
     await S.db.doc('clientes/'+cid).delete()},`${alias} fue eliminado`);
   if(ok)cerrarCliente();else{b.disabled=false;b.textContent='Eliminar cliente'}}
+// Un renglón por cliente: qué tiene pagado, hasta cuándo y qué días le tocan.
+function renglonAcceso(c,s){const a=accesoDe(c.id),D=diasPrevios(c.id),v=t=>`<b style="color:var(--fg)">${fechaLarga(t).replace(/ de \d+$/,'')}</b>`;
+  if(planVigente(a))return`${esc(planTxt(a.plan)||'Plan mensual')} · hasta el ${v(a.pagoHasta)}<br>Entrena cuando quiera`;
+  if(a?.autorizado)return'Autorizado sin pago, sin vencimiento<br>Entrena cuando quiera';
+  if(s.rest>0)return`${s.pagas?'Sesiones':'Cortesía'} · quedan ${s.rest} de ${s.tot}${s.vence?` · hasta el ${v(s.vence.t)}`:' · sin vencimiento'}<br>${!s.pagas?'Cualquier día':D.length?`Días: <b style="color:var(--fg)">${D.map(d=>LETRAS[d]).join(' ')}</b>`:'<span style="color:var(--warn)">Falta programar sus días</span>'}`;
+  const fin=Math.max(a?.pagoHasta||0,s.vencio||0);return(s.rest<0?`Debe ${nSes(-s.rest)}`:fin?`Venció el ${v(fin)}`:s.comp?`Usó sus ${nSes(s.comp)}`:'Todavía no compra')+'<br>No puede entrenar'}
 function vPagos(){const C=S.clientes.filter(c=>c.id!==S.me).map(c=>({c,n:nombreCliente(c),p:estadoSes(c),s:sesCli(c)}));
   const ids=new Set(C.map(x=>x.c.id)),fuera=S.accesos.filter(a=>a.bloqueado&&!ids.has(a.id)),cuenta=k=>C.filter(x=>x.p.k===k).length;
   let h=`<div class="stack" style="padding-top:12px"><div class="row between"><h1>Sesiones</h1><a class="btn sm ghost" href="ganancias.html">Ganancias</a></div>`;
@@ -2366,7 +2425,7 @@ function vPagos(){const C=S.clientes.filter(c=>c.id!==S.me).map(c=>({c,n:nombreC
   h+=`<div class="grid3"><div class="tile"><span class="big" style="color:var(--accent)">${cuenta('ok')}</span><span class="tiny">Al día</span></div><div class="tile"><span class="big" style="color:var(--warn)">${cuenta('pronto')}</span><span class="tiny">Por acabarse o vencer</span></div><div class="tile"><span class="big" style="color:var(--danger)">${cuenta('venc')}</span><span class="tiny">Acabadas o vencidas</span></div></div>`;
   if(!C.length&&!fuera.length)return h+cardSinpeCoach()+`<div class="empty">Cuando tus clientes compren sesiones, aquí ves cuántas les quedan.</div></div>`;
   const orden={pend:0,venc:1,pronto:2,ok:3,sin:4};
-  h+=`<div class="stack s8">${[...C].sort((x,y)=>orden[x.p.k]-orden[y.p.k]||x.s.rest-y.s.rest).map(({c,n,p,s})=>`<div class="card" style="padding:12px;gap:10px"><button style="display:flex;gap:12px;padding:0;border:0;background:none;font:inherit;text-align:left;color:var(--fg);align-items:center" onclick="abrirCliente(${J(c.id)})">${avatar(n)}<span class="grow" style="min-width:0"><b style="display:block">${esc(n)}</b><span class="small">${s.comp?`${s.rest<0?'Debe '+-s.rest:`Quedan ${s.rest} de ${s.tot}`}${s.vence?' · '+(s.vence.n===s.rest?'':s.vence.n+' ')+'hasta el '+fecha(s.vence.t):''}${s.ult?'<br>Última: '+fecha(s.ult.t):''}`:planVigente(accesoDe(c.id))?'Plan mensual · hasta el '+fecha(accesoDe(c.id).pagoHasta):'Todavía no compra sesiones'}</span></span><span class="pill ${p.cls}">${p.t}</span></button>${s.comp&&(s.rest>0||sinMarcar(c))?`${sinMarcar(c)?`<span class="small" style="color:var(--warn)">Entrenó el ${fechaHora(c.ultimo)} y no está marcada</span>`:''}<button class="btn sm ghost block" onclick="abrirMarcar(${J(c.id)},${sinMarcar(c)})">Marcar sesión</button>`:''}</div>`).join('')}</div>`;
+  h+=sec('Quién está al día')+`<div class="stack s8">${[...C].sort((x,y)=>orden[x.p.k]-orden[y.p.k]||x.s.rest-y.s.rest).map(({c,n,p,s})=>`<div class="card" style="padding:12px;gap:10px"><button style="display:flex;gap:12px;padding:0;border:0;background:none;font:inherit;text-align:left;color:var(--fg);align-items:center" onclick="abrirCliente(${J(c.id)})">${avatar(n)}<span class="grow" style="min-width:0"><b style="display:block">${esc(n)}</b><span class="small">${renglonAcceso(c,s)}</span></span><span class="pill ${p.cls}">${p.t}</span></button>${s.pagas&&!planLibre(accesoDe(c.id))&&!diasPrevios(c.id).length?`<button class="btn sm primary block" onclick="abrirPrograma(${J(c.id)})">Programar días</button>`:''}${s.comp&&(s.rest>0||sinMarcar(c))?`${sinMarcar(c)?`<span class="small" style="color:var(--warn)">Entrenó el ${fechaHora(c.ultimo)} y no está marcada</span>`:''}<button class="btn sm ghost block" onclick="abrirMarcar(${J(c.id)},${sinMarcar(c)})">Marcar sesión</button>`:''}</div>`).join('')}</div>`;
   if(fuera.length)h+=`${sec('Eliminados')}<div class="stack s8">${fuera.map(a=>`<div class="card" style="padding:12px;flex-direction:row;align-items:center">${avatar(a.alias||'Cliente')}<b class="grow">${esc(a.alias||'Cliente')}</b><button class="btn ghost sm" onclick="suspender(${J(a.id)},false)">Reactivar</button></div>`).join('')}</div><span class="small">Si reactivas a alguien eliminado, vuelve a aparecer en tu lista la próxima vez que abra Genefit.</span>`;
   h+=cardSinpeCoach();
   return h+'</div>'}
@@ -2393,12 +2452,13 @@ function pintarAsignar(){const a=S.asg,p=S.plantillas.find(x=>x.id===a.pid);if(!
    <div class="body"><div class="stack s8"><span class="lbl">Clientes</span>${C.length?C.map(c=>{const on=a.sel.has(c.id),n=nombreCliente(c);return `<button class="pick" role="checkbox" aria-checked="${on}" onclick="S.asg.sel.${on?'delete':'add'}(${J(c.id)});pintarAsignar()" style="${on?'background:var(--raise)':''}">${avatar(n,'avatar')}<span class="grow">${esc(n)}</span><span class="check ${on?'on':''}" aria-hidden="true">${IC.check}</span></button>`}).join(''):'<div class="notice" style="color:var(--fg)"><b>Todavía no tienes clientes.</b><br>Mándales el enlace de Genefit: crean su cuenta, escriben su nombre y aparecen aquí para asignarles la rutina.</div><button class="btn ghost sm" style="align-self:flex-start" onclick="compartirLink()">Compartir enlace</button>'}</div>
    ${avisosAsignar(p,C.filter(c=>a.sel.has(c.id)))}
    ${C.filter(c=>a.sel.has(c.id)&&c.id!==S.me&&!tieneAcceso(accesoDe(c.id),c)).map(c=>`<div class="notice" style="background:var(--warn-bg);color:var(--fg)"><b style="color:var(--warn)">${esc(nombreCliente(c))} no tiene nada pago</b><br>Va a ver la rutina, pero no la puede empezar hasta que compre sesiones o un plan.<button class="btn sm ghost block" style="margin-top:8px" onclick="darCortesia(${J(c.id)},this)">Dar 1 sesión de cortesía</button></div>`).join('')}
-   <div class="stack s8"><span class="lbl">¿Qué días? (opcional)</span><div class="chips">${LETRAS.map((l,i)=>`<button class="chip" aria-pressed="${a.dias.has(i)}" aria-label="${NOMDIA[i]}" onclick="S.asg.dias.${a.dias.has(i)?'delete':'add'}(${i});pintarAsignar()" style="width:44px;padding:0">${l}</button>`).join('')}</div><span class="small">Hace máximo una rutina por día. Sin días, la puede hacer cualquier día, por turnos con las demás.</span>${chocanDias(p,a)}</div>
+   <div class="stack s8"><span class="lbl">¿Qué días? (opcional)</span><div class="chips">${LETRAS.map((l,i)=>`<button class="chip" aria-pressed="${a.dias.has(i)}" aria-label="${NOMDIA[i]}" onclick="S.asg.dias.${a.dias.has(i)?'delete':'add'}(${i});pintarAsignar()" style="width:44px;padding:0">${l}</button>`).join('')}</div><span class="small">Con sesiones se abre solo en sus días, una rutina por día. Con plan, los días son una guía: entrena cuando quiera.</span>${chocanDias(p,a)}</div>
    <div class="field"><label class="lbl" for="asgNota">Nota para el cliente (opcional)</label><textarea class="input" id="asgNota" maxlength="200" placeholder="Ej: sube 2,5 kg en banca si las 8 reps salen limpias" oninput="S.asg.nota=this.value">${esc(a.nota)}</textarea></div>
    <button class="btn primary go" onclick="asignar()" ${a.sel.size?'':'disabled'}>Asignar a ${a.sel.size} cliente${a.sel.size===1?'':'s'}</button></div>`)}
 // Dos rutinas el mismo día: solo podrá hacer una.
-function chocanDias(p,a){const L=[];for(const cid of a.sel)for(const x of S.asigDe?.[cid]||[])if(x.id!==p.id){const d=(x.dias||[]).filter(y=>a.dias.has(y));if(d.length)L.push(`${nombreCliente(S.clientes.find(c=>c.id===cid)||{})} ya tiene «${x.nombre}» el ${d.map(y=>NOMDIA[y]).join(', ')}`)}
-  return L.length?`<div class="notice" style="background:var(--warn-bg);color:var(--fg)">${L.map(esc).join('<br>')}. Ese día solo hará una de las dos.</div>`:''}
+function chocanDias(p,a){const L=[],F=[];for(const cid of a.sel){const x=accesoDe(cid),f=planLibre(x)||!x?.dias?.length?[]:[...a.dias].filter(d=>!x.dias.includes(d)).sort();if(f.length)F.push(`${nombreCliente(S.clientes.find(c=>c.id===cid)||{})} no entrena ${listaY(f.map(d=>NOMDIA[d]))}: sus días son ${diasTxt(x)}.`)}
+  for(const cid of a.sel)if(!planLibre(accesoDe(cid)))for(const x of S.asigDe?.[cid]||[])if(x.id!==p.id){const d=(x.dias||[]).filter(y=>a.dias.has(y));if(d.length)L.push(`${nombreCliente(S.clientes.find(c=>c.id===cid)||{})} ya tiene «${x.nombre}» el ${d.map(y=>NOMDIA[y]).join(', ')}`)}
+  return(F.length?`<div class="notice" style="background:var(--warn-bg);color:var(--fg)">${F.map(esc).join('<br>')}</div>`:'')+(L.length?`<div class="notice" style="background:var(--warn-bg);color:var(--fg)">${L.map(esc).join('<br>')}. Ese día solo hará una de las dos.</div>`:'')}
 async function asignar(){const a=S.asg,p=S.plantillas.find(x=>x.id===a.pid);if(!a.sel.size)return;const nota=($('#asgNota')?.value||'').trim().slice(0,200);
   const body={nombre:p.nombre,ejercicios:p.ejercicios,dias:[...a.dias].sort(),nota,fecha:Date.now(),plantilla:p.id};const n=a.sel.size;
   for(const cid of a.sel){const ya=(S.asigDe[cid]||[]).find(x=>x.id===p.id),cuerpo=ya&&mismosEj(ya.ejercicios,p.ejercicios)?{...body,desde:desdeRut(ya),...(ya.revisar?{revisar:ya.revisar}:{})}:body;

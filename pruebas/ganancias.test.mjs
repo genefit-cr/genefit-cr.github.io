@@ -33,7 +33,7 @@ try {
   await C.waitForFunction(id => S.modo === 'coach' && S.cliListos && S.accListos && S.clientes.some(c => c.id === id), cid);
   const pagos = () => C.evaluate(async () => (await S.db.collection('privado/' + S.me + '/pagos').get()).size);
   await C.waitForTimeout(1500); assert.equal(await pagos(), 0, 'una compra sin confirmar no cuenta');
-  await C.evaluate(id => aceptarCompra(id, 'p1'), cid); await C.waitForTimeout(500);
+  await C.evaluate(id => { const c = S.clientes.find(x => x.id === id); confDe(c, sesCli(c).paq.find(x => x.id === 'p1')).dias = [0, 2]; return aceptarCompra(id, 'p1'); }, cid); await C.waitForTimeout(500);
   await C.evaluate(id => aceptarCompra(id, 'p2'), cid); await C.waitForTimeout(500);
   await C.evaluate(id => registrarPlan(id, 'rut', { dataset: { ok: 1 } }), cid);
   await espera(pagos, 3);
