@@ -184,15 +184,24 @@ body.tema-f{--accent:#FF6EB4;--ok-bg:#331020;--ok-line:#6E2249;--ok-fg:#EBB0CC;-
 @media (prefers-reduced-motion:reduce){.v3d canvas{transition:none}}
 /* Foto de la entrenadora */
 .btn.wa{background:#25D366;color:#0B2A15}
-.portada{position:relative;border-radius:20px;overflow:hidden;background:#1E222A;aspect-ratio:900/898}
-.portada .afiche,.portada video{transition:opacity .6s ease}
-.portada video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;background:#1E222A}
-.portada[data-n]:not([data-n="0"]) .afiche{opacity:0}.portada video.on{opacity:1}
-.portada .pNom{position:absolute;left:14px;top:12px;max-width:30%;font-family:var(--display);font-weight:800;font-size:17px;line-height:1.15;color:#F2F3F0;opacity:0;transition:opacity .4s}
-.portada[data-n]:not([data-n="0"]) .pNom{opacity:1}
-.portada .pPts{position:absolute;left:14px;bottom:14px;display:flex;gap:6px}.portada .pPts i{width:18px;height:4px;border-radius:2px;background:#F2F3F0;opacity:.35;transition:opacity .4s}.portada .pPts i.on{opacity:1}
-.portada .pPau{position:absolute;right:4px;bottom:0;width:44px;height:44px;border:0;background:none;color:#F2F3F0;display:grid;place-items:center;opacity:.8}.portada .pPau svg{width:18px;height:18px}
-@media (prefers-reduced-motion:reduce){.portada *{transition:none!important}}
+.auth.entrada{padding-top:0;gap:12px}
+.portada{position:relative;overflow:hidden;background:#0B0D10;margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px))) calc(-1*max(16px,env(safe-area-inset-right,0px)));height:clamp(250px,calc(100vh - 330px),620px);height:clamp(250px,calc(100svh - 330px),620px)}
+.portada .pFoto,.portada video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;transition:opacity .28s ease}
+.portada .pFoto{object-position:50% 0;transform-origin:70% 25%;animation:pZoom 9s ease-out both}@keyframes pZoom{from{transform:scale(1.06)}to{transform:none}}
+.portada video{opacity:0}.portada video.on{opacity:1;z-index:1}.portada video.sale{opacity:1;transition:none}
+.portada::after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(11,13,16,.72),rgba(11,13,16,.12) 24%,transparent 48%,rgba(11,13,16,.8) 82%,var(--bg))}
+.portada>.marca,.portada h1,.portada .pNom,.portada .pPts,.portada .pPau{position:absolute;z-index:2}
+.portada>.marca{left:16px;top:calc(26px + env(safe-area-inset-top,0px))}
+.portada .pNom{right:16px;top:calc(26px + env(safe-area-inset-top,0px));height:26px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:#F2F3F0;text-shadow:0 1px 6px rgba(0,0,0,.6)}.portada .pNom::before{content:"";width:3px;height:16px;border-radius:2px;background:var(--accent)}
+.portada h1{left:16px;right:60px;bottom:4px;font-size:clamp(30px,9.4vw,38px);line-height:1;text-shadow:0 2px 18px rgba(0,0,0,.55)}
+.portada .pPts{left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:4px}.portada .pPts i{flex:1;height:3px;border-radius:2px;background:rgba(242,243,240,.28);overflow:hidden}
+.portada .pPts i::before{content:"";display:block;height:100%;background:#F2F3F0;transform:scaleX(0);transform-origin:left}.portada .pPts i.ya::before{transform:none}.portada .pPts i.on::before{animation:pAva var(--d) linear var(--r) both}.portada.quieta .pPts i.on::before{animation-play-state:paused}
+@keyframes pAva{from{transform:scaleX(0)}to{transform:none}}
+.portada .pPau{right:6px;bottom:0;width:44px;height:44px;border:0;background:none;color:#F2F3F0;display:grid;place-items:center;opacity:.8}.portada .pPau svg{width:18px;height:18px}
+.entrada .campos{display:grid;gap:10px}.entrada .err:empty{display:none}
+@media (max-width:350px){.portada .pNom{font-size:13px}}
+@media (min-width:600px){.auth.entrada{padding-top:20px}.portada{border-radius:24px;margin-inline:0}}
+@media (prefers-reduced-motion:reduce){.portada *{transition:none!important;animation:none!important}}
 .afiche{width:100%;height:auto;aspect-ratio:900/898;border-radius:20px;display:block;background:var(--card)}
 .fcoach{object-fit:cover;object-position:50% 12%;flex:none;background:var(--raise);border-radius:14px}
 .saludo{border-color:var(--accent);background:linear-gradient(160deg,var(--ok-bg),var(--card) 70%)}
@@ -377,12 +386,18 @@ const EJEMPLOS=[
 /* ================= La entrenadora ================= */
 const ENTRENA={nombre:'Génesis Garita',corto:'Génesis',foto:'icons/genesis-retrato.jpg',afiche:'icons/genesis-afiche.jpg',titulo:'Personal Trainer',
   esp:['Evaluación corporal','Entrenamiento personal y en pareja','Rutinas personalizadas','Aumento de masa muscular','Recomposición corporal','Rehabilitación deportiva','Adultos mayores']};
-/* Portada de la entrada: foto de Génesis, ejercicio, ejercicio, y vuelve a la foto, sin fin.
-   Para poner un video real: subir el .mp4 (cuadrado, sin sonido, liviano) y cambiar aquí su ruta (v), nombre (n) y segundos en pantalla (seg).
-   Si el video dura menos que seg, se repite hasta completarlos. */
-const PORTADA={segFoto:6,clips:[
-  {v:'ejercicios3d/Barbell_Squat.mp4?v=2',n:'Sentadilla con barra',seg:10},
-  {v:'ejercicios3d/Arnold_Dumbbell_Press.mp4?v=2',n:'Press Arnold',seg:10}]};
+/* Portada de la entrada, sin fin: la foto de Génesis vuelve a salir entre cada grupo de ejercicios.
+   Para cambiar un video: subir el .mp4 (vertical 4:5, sin sonido, liviano) y cambiar aquí su ruta (v), nombre (n) y segundos en pantalla (seg). */
+const P_FOTO={n:'Génesis Garita',seg:2.8};
+const PORTADA=[P_FOTO,
+  {v:'portada/sentadilla.mp4',n:'Sentadilla',seg:2.4},
+  {v:'portada/prensa.mp4',n:'Prensa de piernas',seg:2.4},
+  {v:'portada/sentadilla-hack.mp4',n:'Sentadilla hack',seg:2.4},
+  {v:'portada/peso-muerto.mp4',n:'Peso muerto',seg:2.4},
+  P_FOTO,
+  {v:'portada/zancada.mp4',n:'Zancada atrás',seg:2.4},
+  {v:'portada/zancada-smith.mp4',n:'Zancada en Smith',seg:2.1},
+  {v:'portada/abduccion.mp4',n:'Abducción en polea',seg:2.4}];
 /* Foto vertical de Génesis (como en su afiche). t = ancho en px */
 const fotoCoach=(t=44)=>`<img class="fcoach" src="${ENTRENA.foto}" alt="${ENTRENA.nombre}" width="${t}" height="${Math.round(t*1.6)}" style="width:${t}px;height:${Math.round(t*1.6)}px">`;
 
@@ -711,15 +726,15 @@ function vEnviado(){const m=S.correoEnviado||'';
    <button class="btn ghost block" onclick="S.authModo='entrar';render()">Volver a entrar</button>
    <button class="link" onclick="S.authModo='olvido';render()">Enviar el correo otra vez</button></div>`}
 function vLogin(){if(S.authModo==='enviado')return vEnviado();const r=S.authModo==='crear',o=S.authModo==='olvido';
-  return `<form class="stack auth" style="padding-top:36px" onsubmit="enviarAuth(event)">
-   <span class="marca"><i><svg viewBox="0 0 24 24" fill="none" stroke="#0E0F12" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg></i>GENEFIT</span>
-   ${r||o?`<div class="row" style="gap:14px">${fotoCoach(64)}<div><div style="font-family:var(--display);font-weight:900;font-size:20px">${ENTRENA.nombre}</div><span class="eyebrow ac">${ENTRENA.titulo}</span></div></div>`
-     :`<div class="portada" id="portada"><img class="afiche" src="${ENTRENA.afiche}" alt="${ENTRENA.nombre}, Personal Trainer. ${ENTRENA.esp.join(', ')}." width="900" height="898"></div>`}
-   <h1 style="font-size:${r||o?44:38}px;line-height:.98">${o?'Recupera<br>tu clave':r?'Crea tu<br>cuenta':`Entrena con ${ENTRENA.corto}. <span style="color:var(--accent)">Hoy.</span>`}</h1>
+  const marca=`<span class="marca"><i><svg viewBox="0 0 24 24" fill="none" stroke="#0E0F12" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg></i>GENEFIT</span>`;
+  return `<form class="stack auth ${r||o?'':'entrada'}" ${r||o?'style="padding-top:36px"':''} onsubmit="enviarAuth(event)">
+   ${r||o?`${marca}<div class="row" style="gap:14px">${fotoCoach(64)}<div><div style="font-family:var(--display);font-weight:900;font-size:20px">${ENTRENA.nombre}</div><span class="eyebrow ac">${ENTRENA.titulo}</span></div></div>
+   <h1 style="font-size:44px;line-height:.98">${o?'Recupera<br>tu clave':'Crea tu<br>cuenta'}</h1>`
+     :`<div class="portada" id="portada"><img class="pFoto" src="${ENTRENA.foto}" alt="${ENTRENA.nombre}, Personal Trainer. ${ENTRENA.esp.join(', ')}." width="420" height="672" fetchpriority="high">${marca}<h1>Entrena con ${ENTRENA.corto}. <span style="color:var(--accent)">Hoy.</span></h1></div>`}
    ${r?`<div class="field"><label class="lbl" for="anom">Tu nombre</label><input class="input" id="anom" required maxlength="40" autocomplete="name" placeholder="¿Cómo te llamas?"></div>
    <div class="field"><span class="lbl">Soy</span>${sexoChips(S.sexoNuevo,'sexoForm')}</div>`:''}
-   <div class="field"><label class="lbl" for="amail">Correo</label><input class="input" id="amail" type="email" required autocomplete="email" inputmode="email" placeholder="tucorreo@gmail.com"></div>
-   ${o?'':`<div class="field"><label class="lbl" for="aclave">Clave</label><input class="input" id="aclave" type="password" required minlength="${r?8:6}" autocomplete="${r?'new-password':'current-password'}" placeholder="${r?'Mínimo 8 caracteres':'Tu clave'}"></div>`}
+   ${r||o?'':'<div class="campos">'}<div class="field"><label class="lbl" for="amail">Correo</label><input class="input" id="amail" type="email" required autocomplete="email" inputmode="email" placeholder="tucorreo@gmail.com"></div>
+   ${o?'':`<div class="field"><label class="lbl" for="aclave">Clave</label><input class="input" id="aclave" type="password" required minlength="${r?8:6}" autocomplete="${r?'new-password':'current-password'}" placeholder="${r?'Mínimo 8 caracteres':'Tu clave'}"></div>`}${r||o?'':'</div>'}
    <div class="err" id="aerr" role="alert"></div>
    <button class="btn primary go" id="abtn">${o?'Enviar correo':r?'Crear cuenta':'Entrar'}</button>
    ${o?`<button type="button" class="link" onclick="S.authModo='entrar';render()">Volver a entrar</button><a class="link" style="text-align:center;text-decoration:none" href="${enlaceWA(`Hola ${ENTRENA.corto}, olvidé mi clave de Genefit.`)}" target="_blank" rel="noopener">¿Problemas? Escríbele a ${ENTRENA.corto} por WhatsApp</a>`:
@@ -730,26 +745,36 @@ function vLogin(){if(S.authModo==='enviado')return vEnviado();const r=S.authModo
 const IC_PAUSA='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',IC_SEGUIR='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
 function iniciarPortada(el){
   if(el._ver){el._ver();return}
-  const C=PORTADA.clips,foto=el.querySelector('.afiche');let n=0,reloj=0,turno=0,vivo=false,pausa=menosMov()||!!navigator.connection?.saveData;
-  el.insertAdjacentHTML('beforeend',`${C.map(()=>'<video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>').join('')}<span class="pNom" aria-hidden="true"></span><span class="pPts" aria-hidden="true"><i class="on"></i>${C.map(()=>'<i></i>').join('')}</span><button type="button" class="pPau"></button>`);
-  const V=[...el.querySelectorAll('video')],P=[...el.querySelectorAll('.pPts i')],b=el.querySelector('.pPau');V.forEach(v=>{v.muted=true});
-  const cargar=i=>{const v=V[i];if(v&&!v.src){v.preload='auto';v.src=C[i].v}};
-  const boton=()=>{b.innerHTML=pausa?IC_SEGUIR:IC_PAUSA;b.setAttribute('aria-label',pausa?'Seguir con los ejercicios':'Pausar los ejercicios')};
-  const luego=s=>{clearTimeout(reloj);if(!pausa)reloj=setTimeout(()=>ir((n+1)%(C.length+1)),s*1000)};
-  const mostrar=i=>{n=i;el.dataset.n=i;V.forEach((v,j)=>{v.classList.toggle('on',j===i-1);if(j!==i-1)v.pause()});P.forEach((x,j)=>x.classList.toggle('on',j===i));if(i)el.querySelector('.pNom').textContent=C[i-1].n;cargar(i);luego(i?C[i-1].seg:PORTADA.segFoto)};
+  const C=PORTADA,N=C.length,foto=el.querySelector('.pFoto');
+  let n=0,reloj=0,turno=0,desde=0,falta=C[0].seg*1000,corre=false,pausa=menosMov()||!!navigator.connection?.saveData;
+  el.insertAdjacentHTML('beforeend',`<span class="pNom" aria-hidden="true">${C[0].n}</span><span class="pPts" aria-hidden="true">${'<i></i>'.repeat(N)}</span><button type="button" class="pPau"></button>`);
+  const P=[...el.querySelectorAll('.pPts i')],b=el.querySelector('.pPau'),nom=el.querySelector('.pNom');
+  const V=C.map(c=>{if(!c.v)return null;const v=document.createElement('video');v.muted=v.loop=v.playsInline=true;['muted','playsinline'].forEach(a=>v.setAttribute(a,''));v.preload='none';v.tabIndex=-1;v.setAttribute('aria-hidden','true');foto.after(v);return v});
+  // Solo se pide el video que sigue: la portada abre con la foto y no gasta datos de más.
+  const cargar=i=>{const v=V[i%N]||V[(i+1)%N],c=V[i%N]?C[i%N]:C[(i+1)%N];if(v&&!v.src){v.preload='auto';v.src=c.v}};
+  const boton=()=>{el.classList.toggle('quieta',pausa);b.innerHTML=pausa?IC_SEGUIR:IC_PAUSA;b.setAttribute('aria-label',pausa?'Seguir con los ejercicios':'Pausar los ejercicios')};
+  // La barra de arriba avanza al mismo tiempo que el reloj, también después de una pausa o de redibujar.
+  const barra=()=>P.forEach((x,j)=>{x.className=j<n?'ya':'';if(j===n){const d=C[n].seg*1000;x.style.setProperty('--d',d+'ms');x.style.setProperty('--r',(falta-d)+'ms');void x.offsetWidth;x.className='on'}});
+  const contar=()=>{clearTimeout(reloj);corre=true;desde=Date.now();reloj=setTimeout(()=>{corre=false;falta=0;ir((n+1)%N)},falta);barra()};
+  const parar=()=>{clearTimeout(reloj);if(corre){falta=Math.max(0,falta-(Date.now()-desde));corre=false}};
+  const mostrar=i=>{const antes=V[n];n=i;falta=C[i].seg*1000;el.dataset.n=i;V.forEach((v,j)=>v&&v.classList.toggle('on',j===i));
+    // Entre dos videos, el que sale se queda debajo hasta que el nuevo lo tapa: así no se asoma la foto.
+    if(antes&&antes!==V[i]){if(V[i])antes.classList.add('sale');setTimeout(()=>{antes.classList.remove('sale');if(V[n]!==antes)antes.pause()},320)};nom.textContent=C[i].n;cargar(i+1);contar()};
   async function ir(i){
-    if(!el.isConnected){vivo=false;return}
-    const t=++turno;if(!i)return mostrar(0);
-    cargar(i-1);const v=V[i-1];let ok=false;
-    try{v.currentTime=0;await Promise.race([v.play(),new Promise((_,no)=>setTimeout(no,6000))]);ok=true}catch(e){v.pause()}
+    if(!el.isConnected)return;
+    const t=++turno,v=V[i];if(!v)return mostrar(i);
+    cargar(i);let ok=false;
+    try{v.currentTime=0;await Promise.race([v.play(),new Promise((_,no)=>setTimeout(no,5000))]);ok=true}catch(e){v.pause()}
     if(t!==turno)return;
     if(pausa){v.pause();return}
-    if(ok)mostrar(i);else if(i<C.length)ir(i+1);else mostrar(0)}
-  b.onclick=()=>{pausa=!pausa;boton();if(pausa){clearTimeout(reloj);V.forEach(v=>v.pause())}else if(n){V[n-1].play().catch(()=>{});luego(C[n-1].seg)}else ir(1)};
+    // Sin señal o si el teléfono no deja correr videos: vuelve a la foto e intenta de nuevo más tarde.
+    mostrar(ok?i:0)}
+  const seguir=()=>{V[n]?.play().catch(()=>{});if(falta>0)contar();else ir((n+1)%N)};
+  b.onclick=()=>{pausa=!pausa;boton();if(pausa){parar();V.forEach(v=>v&&v.pause())}else seguir()};
   // Al volver a esta pantalla (o al redibujarla) el ciclo sigue donde iba.
-  el._ver=()=>{if(pausa)return;if(n)V[n-1].play().catch(()=>{});if(!vivo){vivo=true;luego(n?C[n-1].seg:PORTADA.segFoto)}};
+  el._ver=()=>{if(pausa||!corre)return;parar();seguir()};
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&el.isConnected)el._ver()});
-  boton();const listo=()=>{vivo=true;if(!pausa){cargar(0);luego(PORTADA.segFoto)}};
+  boton();const listo=()=>{if(!pausa){cargar(1);contar()}};
   if(foto.complete)listo();else{foto.addEventListener('load',listo,{once:true});foto.addEventListener('error',listo,{once:true})}
 }
 const ERR_AUTH={'auth/invalid-credential':'Correo o clave incorrectos.','auth/wrong-password':'Clave incorrecta.','auth/user-not-found':'No hay una cuenta con ese correo. Toca «Soy nuevo».','auth/email-already-in-use':'Ya existe una cuenta con ese correo. Toca «Ya tengo cuenta».','auth/weak-password':'La clave debe tener al menos 6 caracteres.','auth/invalid-email':'Ese correo no es válido.','auth/too-many-requests':'Demasiados intentos. Espera un rato e inténtalo de nuevo.','auth/network-request-failed':'Sin conexión. Revisa tu internet.','auth/operation-not-allowed':'Falta activar «Correo electrónico/contraseña» en Firebase Authentication.'};
