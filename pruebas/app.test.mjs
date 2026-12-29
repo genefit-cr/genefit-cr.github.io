@@ -220,6 +220,7 @@ try {
   await C.getByRole('button', { name: '+ Registrar' }).click();
   const sx = await C.locator('#ev-sx [aria-checked="true"]').innerText(); if (!/Mujer/.test(sx)) problemas.push('La evaluación no tomó el sexo del perfil: ' + sx);
   if (await C.inputValue('#ev-edad') !== '30') problemas.push('La evaluación no tomó la edad de la ficha');
+  if (await C.locator('#ev-brazo').count()) problemas.push('La evaluación pide brazo y bíceps, que son lo mismo');
   await C.fill('#ev-peso', '62');
   for (const [k, v] of [['triceps', '28'], ['subescapular', '84'], ['biceps', '27.5'], ['cresta', '850'], ['abdominal', '82'], ['muslo', '54']]) await C.fill('#ev-ci-' + k, v);
   await ver(C, 'falta la estatura');
@@ -239,6 +240,8 @@ try {
   await C.getByRole('button', { name: '+ Registrar' }).click();
   if (await C.inputValue('#ev-estatura') !== '165') problemas.push('No recordó la estatura');
   await C.evaluate(() => cerrarHoja());
+  const viejo = await C.evaluate(() => medidasEval({ brazo: 28 }, { brazo: 27 }).map(m => m.join('|')).join());
+  if (viejo !== 'Bíceps|28|cm|27') problemas.push('Se perdió el brazo de las evaluaciones viejas: ' + viejo);
   await foto(C, 'evaluacion-guardada');
   await C.getByRole('tab', { name: 'Resumen' }).click();
   await foto(C, 'detalle-cliente');
