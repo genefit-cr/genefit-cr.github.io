@@ -1773,11 +1773,13 @@ function detProgreso(d,c){const H=d.hist,w=porSemana(H),k=S.semVar||'entrenos',L
   h+=`<section class="card"><div class="row between"><b>Series por músculo</b><span class="small">últimos 30 días</span></div>${musculos(H)}</section>`;
   h+=`<section class="card"><b>Ejercicios</b><span class="small">Toca uno para ver su gráfica.</span>${L.map(e=>`<button class="pick" onclick="abrirEj(${J(e.nombre)},'det')">${mini(e.nombre,'mini s44')}<span class="grow" style="min-width:0"><b style="display:block">${esc(e.nombre)}</b><span class="small">${e.n} sesi${e.n===1?'ón':'ones'} · última ${hace(e.ult)}</span></span><span class="num" style="text-align:right"><b>${fmt(e.rm)} kg</b><span class="tiny" style="display:block">1RM est.</span></span></button>`).join('')}</section>`;
   return h}
-/* Las otras 6 medidas de la evaluación: contornos con cinta, en cm, iguales para hombres y mujeres. */
+/* Las otras medidas de la evaluación: contornos con cinta, en cm, iguales para hombres y mujeres. */
 const CINTA=[['triceps','Tríceps','Parte posterior del brazo'],['subescapular','Subescapular','Debajo de la escápula'],['biceps','Bíceps','Parte anterior del brazo'],
   ['cresta','Cresta ilíaca','Sobre la cresta de la cadera'],['abdominal','Abdominal','A 5 cm del ombligo'],['muslo','Muslo anterior','Parte frontal del muslo']];
-// Con cinta, brazo y bíceps son la misma medida: la evaluación solo pide Bíceps y la guarda como «brazo», para seguir la serie de las evaluaciones viejas.
-const MED_EV=MED.filter(([k])=>k!=='brazo'),cintaDe=(e,k)=>k==='biceps'?e?.brazo:e?.cinta?.[k];
+/* Con cinta, brazo, bíceps y tríceps son la misma medida, y pierna y muslo también. La evaluación pide solo Bíceps y Muslo anterior,
+   y los guarda como «brazo» y «pierna» para seguir la serie de las evaluaciones viejas. Tríceps ya no se pide, pero se ve donde se guardó. */
+const REPETIDA={biceps:'brazo',muslo:'pierna'},MED_EV=MED.filter(([k])=>!Object.values(REPETIDA).includes(k)),CINTA_EV=CINTA.filter(([k])=>k!=='triceps');
+const cintaDe=(e,k)=>e?.cinta?.[k]??e?.[REPETIDA[k]];
 /* % de grasa con cinta: masa grasa relativa (RFM, Woolcott y Bergman 2018). Usa sexo, estatura y el contorno sobre la cresta
    ilíaca, que es donde ese estudio midió la cintura. Se hizo con personas de 20 años o más: a menores no se les calcula. */
 function grasaCinta(sexo,edad,estatura,cresta){
@@ -1796,7 +1798,7 @@ function cardEvals(E,cid){const u=E[0],pr=E.at(-1);
 let EV={}; // lo que se va calculando en la hoja de evaluación
 const numEv=k=>{const v=parseFloat(String($('#ev-'+k)?.value||'').replace(',','.'));return v>0?v:null};
 function sexoEval(v){EV.sexo=v;$('#ev-sx').innerHTML=sexoChips(v,'sexoEval');calcGrasa()}
-const leeCinta=()=>{const m={};CINTA.forEach(([k])=>{const v=numEv('ci-'+k);if(v)m[k]=v});return m};
+const leeCinta=()=>{const m={};CINTA_EV.forEach(([k])=>{const v=numEv('ci-'+k);if(v)m[k]=v});return m};
 /* Pone solo el % de grasa, menos cuando la coach ya escribió uno medido con otro equipo */
 function calcGrasa(){const cresta=numEv('ci-cresta'),est=numEv('estatura'),edad=numEv('edad'),g=grasaCinta(EV.sexo,edad,est,cresta),i=$('#ev-grasa');
   if(!EV.aMano)i.value=g??'';
@@ -1805,8 +1807,8 @@ function calcGrasa(){const cresta=numEv('ci-cresta'),est=numEv('estatura'),edad=
 function abrirEval(cid){const c=S.clientes.find(x=>x.id===cid);EV={sexo:c?.sexo||null,aMano:false};
   const ant=(S.det?.id===cid?S.det.evals||[]:[]).find(e=>e.estatura)?.estatura||'';
   abrirHoja(`<div class="row between"><h2>Evaluación de ${esc(nombreCliente(c||{}))}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
-   <div class="body"><div class="grid3">${MED_EV.map(([k,l,u])=>`<div class="field"><label class="tiny" for="ev-${k}">${l} (${u})</label><input class="input num" id="ev-${k}" type="number" inputmode="decimal" step="0.1" min="0"${k==='grasa'?' oninput="EV.aMano=!!this.value;calcGrasa()"':''}></div>`).join('')}</div>
-   <div class="stack s8"><div class="grid2">${CINTA.map(([k,l,donde])=>`<div class="field"><label for="ev-ci-${k}"><b style="font-size:14px">${l} (cm)</b><span class="tiny" style="display:block">${donde}</span></label><input class="input num" id="ev-ci-${k}" type="number" inputmode="decimal" step="0.1" min="5" max="250" oninput="calcGrasa()"></div>`).join('')}</div>
+   <div class="body"><div class="grid2">${MED_EV.map(([k,l,u])=>`<div class="field"><label class="tiny" for="ev-${k}">${l} (${u})</label><input class="input num" id="ev-${k}" type="number" inputmode="decimal" step="0.1" min="0"${k==='grasa'?' oninput="EV.aMano=!!this.value;calcGrasa()"':''}></div>`).join('')}</div>
+   <div class="stack s8"><div class="grid2">${CINTA_EV.map(([k,l,donde])=>`<div class="field"><label for="ev-ci-${k}"><b style="font-size:14px">${l} (cm)</b><span class="tiny" style="display:block">${donde}</span></label><input class="input num" id="ev-ci-${k}" type="number" inputmode="decimal" step="0.1" min="5" max="250" oninput="calcGrasa()"></div>`).join('')}</div>
     <div id="ev-sx">${sexoChips(EV.sexo,'sexoEval')}</div>
     <div class="grid2"><div class="field"><label class="tiny" for="ev-estatura">Estatura (cm)</label><input class="input num" id="ev-estatura" type="number" inputmode="decimal" step="0.1" min="120" max="230" value="${esc(ant)}" oninput="calcGrasa()"></div>
      <div class="field"><label class="tiny" for="ev-edad">Edad (años)</label><input class="input num" id="ev-edad" type="number" inputmode="numeric" min="12" max="99" value="${esc(c?.ficha?.edad||'')}" oninput="calcGrasa()"></div></div>
@@ -1818,8 +1820,7 @@ async function guardarEval(cid){const d={fecha:Date.now()};let n=0;
   const ci=leeCinta(),mal=CINTA.find(([k])=>ci[k]!=null&&(ci[k]<5||ci[k]>250)),est=numEv('estatura');
   if(mal)return toast(`Revisa ${mal[1].toLowerCase()}: va en cm, de 5 a 250.`);
   if(est&&(est<100||est>230))return toast('Revisa la estatura: va en cm, por ejemplo 165.');
-  const{biceps,...otras}=ci;if(biceps){d.brazo=biceps;n++}
-  if(Object.keys(otras).length){d.cinta=otras;n++}
+  Object.entries(ci).forEach(([k,v])=>{if(REPETIDA[k])d[REPETIDA[k]]=v;else(d.cinta=d.cinta||{})[k]=v;n++});
   if(!n)return toast('Escribe al menos una medida');
   if(est)d.estatura=est;
   const nota=($('#ev-nota').value||'').trim().slice(0,300);if(nota)d.nota=nota;$('#ev-ok').disabled=true;
