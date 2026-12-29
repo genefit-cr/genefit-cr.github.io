@@ -1773,7 +1773,8 @@ function detProgreso(d,c){const H=d.hist,w=porSemana(H),k=S.semVar||'entrenos',L
   h+=`<section class="card"><div class="row between"><b>Series por músculo</b><span class="small">últimos 30 días</span></div>${musculos(H)}</section>`;
   h+=`<section class="card"><b>Ejercicios</b><span class="small">Toca uno para ver su gráfica.</span>${L.map(e=>`<button class="pick" onclick="abrirEj(${J(e.nombre)},'det')">${mini(e.nombre,'mini s44')}<span class="grow" style="min-width:0"><b style="display:block">${esc(e.nombre)}</b><span class="small">${e.n} sesi${e.n===1?'ón':'ones'} · última ${hace(e.ult)}</span></span><span class="num" style="text-align:right"><b>${fmt(e.rm)} kg</b><span class="tiny" style="display:block">1RM est.</span></span></button>`).join('')}</section>`;
   return h}
-/* Los 6 pliegues de la evaluación, en mm, iguales para hombres y mujeres. El % de grasa sale de cuatro de ellos
+/* Los 6 pliegues de la evaluación, iguales para hombres y mujeres. En pantalla son medidas normales en cm y nunca dicen
+   «pliegue» (así lo pidió Hacziel); se guardan en mm, que es lo que usa la fórmula. El % de grasa sale de cuatro de ellos
    (tríceps, bíceps, subescapular y cresta ilíaca) con las ecuaciones de Durnin y Womersley (1974), según sexo y edad,
    y la fórmula de Siri. Las ecuaciones empiezan a los 17 años: a menores no se les calcula. */
 const PLIEGUES=[['triceps','Tríceps','Parte posterior del brazo'],['subescapular','Subescapular','Debajo de la escápula'],['biceps','Bíceps','Parte anterior del brazo'],
@@ -1785,27 +1786,32 @@ function grasaPliegues(sexo,edad,pl){const v=PL_GRASA.map(k=>pl[k]),f=(DURNIN[se
   if(!f||edad>99||!v.every(x=>x>=2&&x<=80))return null;
   const g=495/(f[1]-f[2]*Math.log10(v.reduce((a,b)=>a+b,0)))-450;
   return g>=2&&g<=60?Math.round(g*10)/10:null}
-const plieguesTxt=e=>PLIEGUES.filter(([k])=>e.pliegues?.[k]!=null).map(([k,l])=>`${l} ${fmt(e.pliegues[k])} mm`).join(' · ');
+const plCm=mm=>Math.round(mm*10)/100,plMal=mm=>mm<2||mm>80;
+const fmtMed=n=>(+n||0).toLocaleString('es-CR',{maximumFractionDigits:2});
+// Todo lo medido en una evaluación, en una sola lista: [nombre, valor, unidad, valor de la primera]
+const medidasEval=(e,pr)=>[...MED.map(([k,l,un])=>[l,e[k],un,pr?.[k]]),...PLIEGUES.map(([k,l])=>[l,e.pliegues?.[k]==null?null:plCm(e.pliegues[k]),'cm',pr?.pliegues?.[k]==null?null:plCm(pr.pliegues[k])])].filter(m=>m[1]!=null);
 /* Evaluaciones físicas: las registra la coach; el cliente las ve en su progreso */
 function cardEvals(E,cid){const u=E[0],pr=E.at(-1);
   let h=`<section class="card"><div class="row between"><b>Evaluaciones de ${ENTRENA.corto}</b>${cid?`<button class="btn sm primary" onclick="abrirEval(${J(cid)})">+ Registrar</button>`:''}</div>`;
   if(!u)return h+`<span class="small">${cid?'Registra aquí sus mediciones cuando lo evalúes.':`Cuando ${ENTRENA.corto} te evalúe, aquí ves tus mediciones.`}</span></section>`;
-  h+=`<span class="small">Última: ${fechaLarga(u.fecha)}${E.length>1?` · ${E.length} evaluaciones`:''}</span><div class="grid3">${MED.map(([k,l,un])=>{const v=u[k];if(v==null)return'';const d=E.length>1&&pr[k]!=null?Math.round((v-pr[k])*10)/10:0;
-    return `<div><div class="tiny">${l}</div><div class="big" style="font-size:20px">${fmt(v)} <span class="u">${un}</span></div>${d?`<div class="tiny num">${d>0?'+':''}${fmt(d)} ${un} desde la 1.ª</div>`:''}</div>`}).join('')}</div>${u.pliegues?`<span class="small">Pliegues: ${plieguesTxt(u)}</span>`:''}${u.nota?`<span class="small" style="color:var(--fg)">«${esc(u.nota)}»</span>`:''}`;
-  if(E.length>1)h+=`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0;color:var(--accent)">Ver todas (${E.length})</summary>${E.map(e=>`<div class="list-row" style="align-items:flex-start"><span class="small">${fecha(e.fecha)}</span><span style="text-align:right;font-size:14px">${MED.filter(([k])=>e[k]!=null).map(([k,l,un])=>`${l} ${fmt(e[k])} ${un}`).join(' · ')}${e.pliegues?`<br><span class="small">Pliegues: ${plieguesTxt(e)}</span>`:''}</span></div>`).join('')}</details>`;
+  h+=`<span class="small">Última: ${fechaLarga(u.fecha)}${E.length>1?` · ${E.length} evaluaciones`:''}</span><div class="grid3">${medidasEval(u,pr).map(([l,v,un,v1])=>{const d=E.length>1&&v1!=null?Math.round((v-v1)*100)/100:0;
+    return `<div><div class="tiny">${l}</div><div class="big" style="font-size:20px">${fmtMed(v)} <span class="u">${un}</span></div>${d?`<div class="tiny num">${d>0?'+':''}${fmtMed(d)} ${un} desde la 1.ª</div>`:''}</div>`}).join('')}</div>${u.nota?`<span class="small" style="color:var(--fg)">«${esc(u.nota)}»</span>`:''}`;
+  if(E.length>1)h+=`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0;color:var(--accent)">Ver todas (${E.length})</summary>${E.map(e=>`<div class="list-row" style="align-items:flex-start"><span class="small">${fecha(e.fecha)}</span><span style="text-align:right;font-size:14px">${medidasEval(e).map(([l,v,un])=>`${l} ${fmtMed(v)} ${un}`).join(' · ')}</span></div>`).join('')}</details>`;
   return h+'</section>'}
 let EV={}; // lo que se va calculando en la hoja de evaluación
 const numEv=k=>{const v=parseFloat(String($('#ev-'+k)?.value||'').replace(',','.'));return v>0?v:null};
 function sexoEval(v){EV.sexo=v;$('#ev-sx').innerHTML=sexoChips(v,'sexoEval');calcPl()}
-const leePl=()=>{const pl={};PLIEGUES.forEach(([k])=>{const v=numEv('pl-'+k);if(v)pl[k]=v});return pl};
+const leePl=()=>{const pl={};PLIEGUES.forEach(([k])=>{const v=numEv('pl-'+k);if(v)pl[k]=Math.round(v*100)/10});return pl};
+const avisoPl=pl=>{const m=PLIEGUES.find(([k])=>pl[k]!=null&&plMal(pl[k]));return m?`Revisa ${m[1].toLowerCase()}: va en cm, de 0,2 a 8. Si mediste 12 mm, escribe 1,2.`:''};
 /* Pone solo el % de grasa, menos cuando la coach ya escribió uno medido con otro equipo */
 function calcPl(){const pl=leePl(),edad=numEv('edad'),faltan=PL_GRASA.some(k=>pl[k]==null),g=grasaPliegues(EV.sexo,edad,pl),i=$('#ev-grasa');
   if(!EV.aMano)i.value=g??'';
-  $('#ev-res').textContent=faltan?'El % de grasa se calcula con tríceps, bíceps, subescapular y cresta ilíaca.':!EV.sexo?'Elige hombre o mujer para calcular el % de grasa.':!edad?'Falta la edad para calcular el % de grasa.':edad<17?'La fórmula empieza a los 17 años: no se calcula, pero los pliegues sí se guardan.':g==null?'Revisa los números: cada pliegue va de 2 a 80 mm.':`Grasa estimada: ${fmt(g)} %${EV.aMano?`. Se guarda el ${fmt(numEv('grasa'))} % que escribiste arriba.`:'. Ya quedó puesta arriba.'}`}
+  const alto=PLIEGUES.find(([k])=>pl[k]>=40);
+  $('#ev-res').textContent=avisoPl(pl)||(alto?`Revisa ${alto[1].toLowerCase()}: ${fmtMed(plCm(pl[alto[0]]))} cm son ${fmt(pl[alto[0]])} mm. `:'')+(faltan?'El % de grasa se calcula con tríceps, bíceps, subescapular y cresta ilíaca.':!EV.sexo?'Elige hombre o mujer para calcular el % de grasa.':!edad?'Falta la edad para calcular el % de grasa.':edad<17?'La fórmula empieza a los 17 años: no se calcula, pero las medidas sí se guardan.':g==null?'Con esos números no se puede calcular el % de grasa. Revísalos.':`Grasa estimada: ${fmt(g)} %${EV.aMano?`. Se guarda el ${fmt(numEv('grasa'))} % que escribiste arriba.`:'. Ya quedó puesta arriba.'}`)}
 function abrirEval(cid){const c=S.clientes.find(x=>x.id===cid);EV={sexo:c?.sexo||null,aMano:false};
   abrirHoja(`<div class="row between"><h2>Evaluación de ${esc(nombreCliente(c||{}))}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
    <div class="body"><div class="grid3">${MED.map(([k,l,u])=>`<div class="field"><label class="tiny" for="ev-${k}">${l} (${u})</label><input class="input num" id="ev-${k}" type="number" inputmode="decimal" step="0.1" min="0"${k==='grasa'?' oninput="EV.aMano=!!this.value;calcPl()"':''}></div>`).join('')}</div>
-   <div class="stack s8"><b>Pliegues en mm (opcional)</b><div class="grid2">${PLIEGUES.map(([k,l,donde])=>`<div class="field"><label for="ev-pl-${k}"><b style="font-size:14px">${l}</b><span class="tiny" style="display:block">${donde}</span></label><input class="input num" id="ev-pl-${k}" type="number" inputmode="decimal" step="0.5" min="2" max="80" oninput="calcPl()"></div>`).join('')}</div>
+   <div class="stack s8"><div class="grid2">${PLIEGUES.map(([k,l,donde])=>`<div class="field"><label for="ev-pl-${k}"><b style="font-size:14px">${l} (cm)</b><span class="tiny" style="display:block">${donde}</span></label><input class="input num" id="ev-pl-${k}" type="number" inputmode="decimal" step="0.05" min="0.2" max="8" oninput="calcPl()"></div>`).join('')}</div>
     <div id="ev-sx">${sexoChips(EV.sexo,'sexoEval')}</div>
     <div class="field"><label class="tiny" for="ev-edad">Edad (años)</label><input class="input num" id="ev-edad" type="number" inputmode="numeric" min="12" max="99" value="${esc(c?.ficha?.edad||'')}" oninput="calcPl()" style="max-width:140px"></div>
     <span class="small" id="ev-res" role="status"></span></div>
@@ -1813,7 +1819,7 @@ function abrirEval(cid){const c=S.clientes.find(x=>x.id===cid);EV={sexo:c?.sexo|
    <button class="btn primary go" id="ev-ok" onclick="guardarEval(${J(cid)})">Guardar evaluación</button><span class="small">${esc(nombreCliente(c||{}))} la ve en su progreso.</span></div>`);calcPl()}
 async function guardarEval(cid){const d={fecha:Date.now()};let n=0;
   MED.forEach(([k])=>{const v=parseFloat(String($('#ev-'+k).value).replace(',','.'));if(!isNaN(v)&&v>0){d[k]=v;n++}});
-  const pl=leePl();if(Object.values(pl).some(v=>v<2||v>80))return toast('Cada pliegue va de 2 a 80 mm');
+  const pl=leePl();if(avisoPl(pl))return toast(avisoPl(pl));
   if(Object.keys(pl).length){d.pliegues=pl;if(EV.sexo)d.sexo=EV.sexo;const ed=numEv('edad');if(ed)d.edad=ed;n++}
   if(!n)return toast('Escribe al menos una medida');
   const nota=($('#ev-nota').value||'').trim().slice(0,300);if(nota)d.nota=nota;$('#ev-ok').disabled=true;

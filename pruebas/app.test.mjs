@@ -225,15 +225,24 @@ try {
   const sx = await C.locator('#ev-sx [aria-checked="true"]').innerText(); if (!/Mujer/.test(sx)) problemas.push('La evaluación no tomó el sexo del perfil: ' + sx);
   if (await C.inputValue('#ev-edad') !== '30') problemas.push('La evaluación no tomó la edad de la ficha');
   await C.fill('#ev-peso', '62');
-  for (const [k, v] of [['triceps', '20'], ['subescapular', '15'], ['biceps', '8'], ['cresta', '20'], ['abdominal', '24'], ['muslo', '25']]) await C.fill('#ev-pl-' + k, v);
+  for (const [k, v] of [['triceps', '2'], ['subescapular', '1.5'], ['biceps', '0.8'], ['cresta', '20'], ['abdominal', '2.4'], ['muslo', '2.55']]) await C.fill('#ev-pl-' + k, v);
+  // Un número escrito en mm por costumbre no se acepta como cm
+  await ver(C, 'Revisa cresta ilíaca: va en cm'); await C.click('#ev-ok');
+  if (!await C.locator('#ev-ok').isVisible() || await C.inputValue('#ev-grasa')) problemas.push('Aceptó 20 cm en cresta ilíaca');
+  await C.fill('#ev-pl-cresta', '5'); await ver(C, '5 cm son 50 mm');
+  await C.fill('#ev-pl-cresta', '2');
   await ver(C, 'Grasa estimada');
   if (await C.inputValue('#ev-grasa') !== '31.2') problemas.push('No se puso sola la grasa: ' + await C.inputValue('#ev-grasa'));
-  await C.fill('#ev-grasa', '25'); await C.fill('#ev-pl-cresta', '21');
+  await C.fill('#ev-grasa', '25'); await C.fill('#ev-pl-cresta', '2.1');
   if (await C.inputValue('#ev-grasa') !== '25') problemas.push('El cálculo borró la grasa escrita a mano');
-  await C.fill('#ev-grasa', ''); await C.fill('#ev-pl-cresta', '20');
+  await C.fill('#ev-grasa', ''); await C.fill('#ev-pl-cresta', '2');
   if (await C.inputValue('#ev-grasa') !== '31.2') problemas.push('Al borrar la grasa a mano no volvió el cálculo');
   await foto(C, 'evaluacion-pliegues');
-  await C.click('#ev-ok'); await ver(C, 'Pliegues: Tríceps 20 mm · Subescapular 15 mm · Bíceps 8 mm · Cresta ilíaca 20 mm · Abdominal 24 mm · Muslo anterior 25 mm');
+  if (/pliegue/i.test(await C.innerText('body'))) problemas.push('El formulario dice «pliegues»');
+  await C.click('#ev-ok'); await C.locator('#ev-ok').waitFor({ state: 'detached' });
+  const card = (await C.locator('section.card', { hasText: 'Evaluaciones de' }).innerText()).replace(/\s+/g, ' ');
+  if (!/Tríceps 2 cm Subescapular 1,5 cm Bíceps 0,8 cm Cresta ilíaca 2 cm Abdominal 2,4 cm Muslo anterior 2,55 cm/.test(card) || /pliegue| mm/i.test(card)) problemas.push('Las medidas guardadas se ven mal: ' + card);
+  await foto(C, 'evaluacion-guardada');
   await C.getByRole('tab', { name: 'Resumen' }).click();
   await foto(C, 'detalle-cliente');
   await C.evaluate(() => { const c = S.clientes.find(x => x.alias === 'Ana Pérez'); abrirChat(c.id); });
