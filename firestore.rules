@@ -169,6 +169,22 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Calificación de la entrenadora ----------
+    // Una por cliente: él la pone, la cambia o la quita. La ve la cuenta del coach, que no puede escribirla ni cambiarla;
+    // solo borrarla, para poder eliminar los datos de un cliente. Los demás clientes no la ven.
+    match /resenas/{uid} {
+      function nota(v) { return v is int && v >= 1 && v <= 5; }
+      function aspecto(k) { return !(k in datos().asp) || nota(datos().asp[k]); }
+      allow read: if soy(uid) || esCoach();
+      allow create, update: if soy(uid) && !esCoach() && !eliminado(uid)
+        && exists(/databases/$(database)/documents/clientes/$(uid))
+        && datos().keys().hasOnly(['alias', 'estrellas', 'asp', 'comentario', 'fecha'])
+        && texto(datos().alias, 40) && nota(datos().estrellas) && texto(datos().comentario, 500) && numero(datos().fecha)
+        && datos().asp is map && datos().asp.keys().hasOnly(['rutinas', 'explica', 'atencion', 'puntual'])
+        && aspecto('rutinas') && aspecto('explica') && aspecto('atencion') && aspecto('puntual');
+      allow delete: if soy(uid) || esCoach();
+    }
+
     // ---------- Carpeta privada: SOLO su dueño, ni siquiera el coach ----------
     match /privado/{uid}/{resto=**} {
       allow read, write: if soy(uid);

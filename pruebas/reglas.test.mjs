@@ -124,11 +124,35 @@ await t('eve ve el ranking', ok(eve.collection('retos/r1/participantes').get()))
 await t('NO se une a reto inexistente', no(bob.doc('retos/nada/participantes/bob').set({ alias: 'Bob', valor: 1, act: 1 })));
 await t('anónimo NO ve retos', no(anon.collection('retos').get()));
 
+// Calificación de la entrenadora
+const cal = { alias: 'Bob', estrellas: 5, asp: { rutinas: 4 }, comentario: 'Bien', fecha: 1 };
+await t('bob califica', ok(bob.doc('resenas/bob').set(cal)));
+await t('bob cambia su calificación', ok(bob.doc('resenas/bob').set({ ...cal, estrellas: 3, asp: {}, comentario: '' })));
+await t('bob NO califica por otro', no(bob.doc('resenas/eve').set(cal)));
+await t('6 estrellas', no(bob.doc('resenas/bob').set({ ...cal, estrellas: 6 })));
+await t('0 estrellas', no(bob.doc('resenas/bob').set({ ...cal, estrellas: 0 })));
+await t('media estrella', no(bob.doc('resenas/bob').set({ ...cal, estrellas: 4.5 })));
+await t('aspecto inválido', no(bob.doc('resenas/bob').set({ ...cal, asp: { rutinas: 9 } })));
+await t('aspecto desconocido', no(bob.doc('resenas/bob').set({ ...cal, asp: { otro: 5 } })));
+await t('comentario muy largo', no(bob.doc('resenas/bob').set({ ...cal, comentario: 'x'.repeat(501) })));
+await t('campo extra en la calificación', no(bob.doc('resenas/bob').set({ ...cal, publica: true })));
+await t('eve NO ve la calificación de bob', no(eve.doc('resenas/bob').get()));
+await t('eve NO lista calificaciones', no(eve.collection('resenas').get()));
+await t('anónimo NO lista calificaciones', no(anon.collection('resenas').get()));
+await t('coach lista calificaciones', ok(coach.collection('resenas').get()));
+await t('coach NO cambia una calificación', no(coach.doc('resenas/bob').update({ estrellas: 5 })));
+await t('coach NO se califica', no(coach.doc('resenas/coach').set(cal)));
+await t('sin ficha NO califica', no(db('zoe').doc('resenas/zoe').set(cal)));
+await t('bob quita su calificación', ok(bob.doc('resenas/bob').delete()));
+await t('eve califica', ok(eve.doc('resenas/eve').set({ ...cal, alias: 'Eve' })));
+
 // Eliminar cliente (como lo hace la app)
 await t('coach marca eliminado', ok(coach.doc('acceso/eve').set({ bloqueado: true, eliminado: true, alias: 'Eve', eliminadoEl: 1 }, { merge: true })));
+await t('coach borra la calificación de eve', ok(coach.doc('resenas/eve').delete()));
 await t('coach borra perfil', ok(coach.doc('clientes/eve').delete()));
 await t('eve eliminada NO se recrea', no(eve.doc('clientes/eve').set({ ...prof, alias: 'Eve' })));
 await t('eve eliminada NO escribe entrenos', no(eve.doc('clientes/eve/historial/w1').set({ titulo: 'x' })));
+await t('eve eliminada NO califica', no(eve.doc('resenas/eve').set(cal)));
 await t('eve conserva su privado', ok(eve.doc('privado/eve/medidas/m1').set({ fecha: 1 })));
 
 console.log(`${n - fails}/${n} pruebas pasaron`);

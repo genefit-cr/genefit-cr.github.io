@@ -247,6 +247,13 @@ body.tema-f{--accent:#FF6EB4;--ok-bg:#331020;--ok-line:#6E2249;--ok-fg:#EBB0CC;-
 .cargando{padding:60px 0;text-align:center;color:var(--muted)}
 .auth{max-width:420px;margin:0 auto}
 .err{color:var(--danger);font-size:14px;min-height:1em}
+/* Calificación de la entrenadora */
+.est{display:inline-flex;gap:2px;color:var(--gold);flex:none}.est svg{width:18px;height:18px}
+.est .off,.estr .off{color:#4A505C}
+.estr{display:flex;justify-content:center;gap:4px}
+.estr button{background:none;border:0;padding:0;width:52px;height:52px;display:flex;align-items:center;justify-content:center;color:var(--gold)}
+.estr svg{width:38px;height:38px}
+.estr.ch{gap:0;flex:none}.estr.ch button{width:36px;height:44px}.estr.ch svg{width:24px;height:24px}
 </style>
 </head>
 <body>
@@ -482,6 +489,7 @@ function suscribirCliente(){
   sub('modo',S.db.collection(PRIV()+'/fotos'),s=>S.fotos=docs(s));
   sub('modo',S.db.collection(BASE()+'/comprobantes').orderBy('fecha','desc').limit(3),s=>S.comp=docs(s));
   S.evals=[];sub('modo',S.db.collection(BASE()+'/evaluaciones'),s=>S.evals=docs(s).sort((a,b)=>b.fecha-a.fecha),()=>{S.evals=[]});
+  S.resena=undefined;if(!S.esOwner)sub('modo',S.db.doc('resenas/'+S.me),s=>{S.resena=s.exists?s.data():null},()=>{S.resena=undefined});
   suscribirRetos();
 }
 function crearSiFalta(){if(S.perfil!==null||S.acceso===undefined||S.acceso?.bloqueado||!S.meName||S.creando)return;S.creando=true;
@@ -492,6 +500,7 @@ function suscribirCoach(){S.asigDe={};S.cliListos=S.accListos=false;
   S.clientesIds=null;S.ultVistos=null;sub('modo',S.db.collection('clientes'),s=>{const antes=S.clientesIds;S.clientes=docs(s);S.cliListos=true;revisarNuevos(antes);revisarEntrenos();pedirSincPagos();cargarAsignadas()});
   sub('modo',S.db.collection('acceso'),s=>{S.accesos=docs(s);S.accListos=true;S.sinReglasAcceso=false;pedirSincPagos()},()=>{S.accesos=[];S.sinReglasAcceso=true});
   sub('modo',S.db.collection('plantillas'),s=>S.plantillas=docs(s).sort((a,b)=>(a.orden||0)-(b.orden||0)));
+  S.resenas=[];sub('modo',S.db.collection('resenas'),s=>{S.resenas=docs(s).sort((a,b)=>b.fecha-a.fecha);S.sinReglasResenas=false},()=>{S.resenas=[];S.sinReglasResenas=true});
   suscribirRetos();
 }
 function cambiarModo(m){if(S.vista==='sesion'&&m==='coach'){S.vista=null}S.modo=m;ls.set('gf-modo',m);arrancarModo();render();scrollTo(0,0)}
@@ -718,7 +727,7 @@ function fichaFilas(f){const alerta=(a)=>a?.length&&!a.includes('Ninguna');
    <div class="list-row" style="align-items:flex-start"><span class="small">Lesiones</span><span style="text-align:right;${alerta(f.les)?'color:var(--warn);font-weight:700':''}">${listaFicha(f.les,f.lesNota)}</span></div>`}
 function verPolitica(){abrirHoja(`<div class="row between"><h2>Tu privacidad</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div><div class="body" style="font-size:15px;line-height:1.5">
   <p>Genefit es la app de entrenamiento de ${ENTRENA.corto}, tu coach. Ella es la responsable de tus datos.</p>
-  <p><b>Qué se guarda:</b> tu cuenta (correo, nombre, sexo), tu ficha (edad, experiencia, salud y lesiones), tus entrenos y récords, medidas y fotos si las registras, sesiones y comprobantes de pago, y el chat con tu coach.</p>
+  <p><b>Qué se guarda:</b> tu cuenta (correo, nombre, sexo), tu ficha (edad, experiencia, salud y lesiones), tus entrenos y récords, medidas y fotos si las registras, sesiones y comprobantes de pago, el chat con tu coach y la calificación que le des.</p>
   <p><b>Para qué:</b> solo para entrenarte y llevar tu cuenta. No se venden ni se comparten con otras empresas, ni se usan para publicidad.</p>
   <p><b>Quién los ve:</b> tú y ${ENTRENA.corto}. Otros clientes no ven nada tuyo, salvo tu nombre y tu marca si te unes a un reto. Tus medidas y fotos privadas las ves solo tú.</p>
   <p><b>Dónde:</b> en Firebase, el servicio de bases de datos de Google, en servidores de Estados Unidos, con conexión cifrada y reglas que deciden quién ve cada dato.</p>
@@ -760,7 +769,7 @@ function vHoy(){
   const ult=[...S.recs].sort((a,b)=>b.fecha-a.fecha)[0],rc=racha();
   h+=`<div class="grid2"><div class="tile"><span class="tiny">Racha</span><span class="big">${rc} <span class="u">${rc===1?'semana':'semanas'}</span></span></div>
     <button class="tile" style="border:0;text-align:left;color:var(--fg)" onclick="irA('progreso')"><span class="tiny">Último récord</span>${ult?`<span class="big">${fmt(ult.kg)} <span class="u">kg</span></span><span class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ult.nombre)}</span>`:'<span class="small">Aún sin récords</span>'}</button></div>`;
-  h+=tarjetaRetos()+tarjetaDolor();
+  h+=tarjetaRetos()+tarjetaDolor()+tarjetaPideResena();
   const otras=S.asig.filter(a=>a.id!==r?.id);
   if(otras.length||S.rut.length||r){h+=`<div class="row between" style="margin-top:4px"><h3 class="eyebrow">Otras rutinas</h3><button class="btn sm ghost" onclick="nuevaRutina('rutina')">+ Mi rutina</button></div>`;
     h+=otras.map(a=>filaRutina(a,'asig','de Génesis')).join('')+S.rut.map(a=>filaRutina(a,'rut','tuya')).join('');
@@ -1672,11 +1681,62 @@ async function enviarMsg(ev,cid){ev.preventDefault();const i=$('#msgIn'),t=i.val
   const m={de:S.me,texto:t.slice(0,500),fecha:Date.now()};i.value='';delete BORR[cid];
   const ok=await escribir(async()=>{await S.db.collection('clientes/'+cid+'/mensajes').doc('m'+uid()).set(m);await S.db.doc('clientes/'+cid).update({ultMsg:m})});
   if(!ok){i.value=t;BORR[cid]=t}else{marcarVisto(cid);i.blur()}}
+/* Calificación de la entrenadora: cada cliente tiene una sola (resenas/{uid}) y la puede cambiar o quitar.
+   La ven el propio cliente y la cuenta que administra Genefit; los demás clientes no. */
+const ASPECTOS={rutinas:'Rutinas',explica:'Cómo explica',atencion:'Atención',puntual:'Puntualidad'};
+const NOTA=['','Mala','Regular','Buena','Muy buena','Excelente'];
+const ESTRELLA='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+const estrellas=n=>`<span class="est" role="img" aria-label="${fmt(n)} de 5 estrellas">${[1,2,3,4,5].map(i=>`<span class="${i<=Math.round(n)?'':'off'}" style="display:flex">${ESTRELLA}</span>`).join('')}</span>`;
+const estrellasForm=(k,v,cls='')=>`<div class="estr ${cls}" role="radiogroup" aria-label="${k==='e'?'Calificación general':ASPECTOS[k]}" data-est="${k}">${[1,2,3,4,5].map(i=>`<button type="button" role="radio" aria-checked="${v===i}" aria-label="${i} estrella${i>1?'s':''}, ${NOTA[i]}" class="${i<=v?'':'off'}" onclick="ponerEstrella('${k}',${i})">${ESTRELLA}</button>`).join('')}</div>`;
+const aspectosTxt=q=>Object.entries(ASPECTOS).filter(([k])=>q.asp?.[k]).map(([k,l])=>`${l} ${q.asp[k]}/5`).join(' · ');
+const resenaHTML=q=>`<div class="row between">${estrellas(q.estrellas)}<span class="small">${hace(q.fecha)}</span></div>${q.comentario?`<span style="font-size:15px;line-height:1.45;overflow-wrap:anywhere">«${esc(q.comentario)}»</span>`:''}${aspectosTxt(q)?`<span class="small">${aspectosTxt(q)}</span>`:''}`;
+// Solo califica quien ya trabajó con ella: un entreno, una evaluación o una sesión marcada.
+const puedeCalificar=()=>!S.esOwner&&!!S.perfil&&S.resena!==undefined&&!!(S.resena||S.hist.length||S.evals?.length||sesDe(S.perfil,S.acceso).us);
+function tarjetaResena(){if(!puedeCalificar())return'';const q=S.resena;
+  return `<section class="card"><div class="row between"><b>${q?'Tu calificación':`¿Cómo te va con ${ENTRENA.corto}?`}</b>${q?`<button class="btn sm ghost" onclick="abrirResena()">Cambiar</button>`:''}</div>
+   ${q?resenaHTML(q):`<span class="small">Tu opinión le ayuda a mejorar tu entrenamiento.</span><button class="btn primary block" onclick="abrirResena()">Calificar a ${ENTRENA.corto}</button>`}</section>`}
+// En Hoy se pide una sola vez, después de 3 entrenos. «Ahora no» la quita; en Coach sigue disponible.
+function tarjetaPideResena(){if(!puedeCalificar()||S.resena||S.hist.length<3||ls.get('gf-resena-no-'+S.me,false))return'';
+  return `<section class="card line"><div class="row" style="align-items:flex-start;gap:14px">${fotoCoach(56)}<div class="grow"><b>¿Cómo te va con ${ENTRENA.corto}?</b><p class="small" style="margin:4px 0 0">Ya llevas ${S.hist.length} entrenos. Cuéntale qué te ha parecido.</p></div></div>
+   <div class="grid2"><button class="btn primary" onclick="abrirResena()">Calificar</button><button class="btn ghost" onclick="ls.set('gf-resena-no-'+S.me,true);render()">Ahora no</button></div></section>`}
+let RES=null;
+function abrirResena(){const q=S.resena;RES={e:q?.estrellas||0,asp:{...(q?.asp||{})}};
+  abrirHoja(`<div class="row between"><h2>${q?'Tu calificación':`Califica a ${ENTRENA.corto}`}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
+   <form class="body" onsubmit="guardarResena(event)"><div class="stack s8" style="text-align:center">${estrellasForm('e',RES.e)}<b id="rs-n" style="min-height:1.4em">${NOTA[RES.e]||'Toca las estrellas'}</b></div>
+   <div><span class="fq">Evalúa cada parte</span> <span class="small">(opcional)</span>${Object.entries(ASPECTOS).map(([k,l])=>`<div class="list-row" style="padding:2px 0"><span>${l}</span>${estrellasForm(k,RES.asp[k]||0,'ch')}</div>`).join('')}</div>
+   <div class="field"><label class="lbl" for="rs-c">Comentario (opcional)</label><textarea class="input" id="rs-c" maxlength="500" placeholder="¿Qué te gusta? ¿Qué podría mejorar?">${esc(q?.comentario||'')}</textarea></div>
+   <span class="small">La ven ${ENTRENA.corto} y quien administra Genefit, con tu nombre. Los demás clientes no la ven.</span>
+   <span class="err" id="rs-err" role="alert"></span><button class="btn primary block" id="rs-ok">${q?'Guardar cambios':'Enviar calificación'}</button>
+   ${q?'<button type="button" class="btn danger block" onclick="quitarResena(this)">Quitar mi calificación</button>':''}</form>`)}
+function ponerEstrella(k,n){if(k==='e'){RES.e=n;$('#rs-n').textContent=NOTA[n];$('#rs-err').textContent=''}
+  else{if(RES.asp[k]===n)n=0;if(n)RES.asp[k]=n;else delete RES.asp[k]}
+  document.querySelectorAll(`[data-est="${k}"] button`).forEach((b,i)=>{b.classList.toggle('off',i>=n);b.setAttribute('aria-checked',String(i+1===n))})}
+async function guardarResena(ev){ev.preventDefault();if(!RES.e){$('#rs-err').textContent='Elige de 1 a 5 estrellas.';return}
+  const b=$('#rs-ok');b.disabled=true;const d={alias:(S.perfil?.alias||S.meName||'Cliente').slice(0,40),estrellas:RES.e,asp:{...RES.asp},comentario:$('#rs-c').value.trim().slice(0,500),fecha:Date.now()};
+  if(await escribir(()=>S.db.doc('resenas/'+S.me).set(d),'¡Gracias por tu opinión!'))cerrarHoja();else b.disabled=false}
+async function quitarResena(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para quitarla';return}
+  b.disabled=true;if(await escribir(()=>S.db.doc('resenas/'+S.me).delete(),'Quitaste tu calificación')){ls.set('gf-resena-no-'+S.me,true);cerrarHoja()}else b.disabled=false}
+/* Panel: promedio y comentarios */
+const promedio=L=>L.length?L.reduce((a,n)=>a+n,0)/L.length:0;
+const nCalif=n=>`${n} calificaci${n===1?'ón':'ones'}`;
+const resNuevas=()=>(S.resenas||[]).filter(q=>q.fecha>ls.get('gf-resenas-visto',0)).length;
+function filaResenasCoach(){if(S.sinReglasResenas)return `<div class="notice">Para recibir calificaciones falta pegar las reglas nuevas de Firestore en la consola de Firebase.</div>`;
+  const R=S.resenas||[],nv=resNuevas();
+  if(!R.length)return `<div class="card" style="gap:4px"><b>Tu calificación</b><span class="small">Todavía nadie te ha calificado. Tus clientes lo hacen desde «Coach», después de su primer entreno.</span></div>`;
+  return `<button class="card" style="border:0;text-align:left;color:var(--fg);flex-direction:row;align-items:center" onclick="verResenas()"><span class="big num" style="font-size:36px">${fmt(promedio(R.map(q=>q.estrellas)))}</span><span class="grow"><b style="display:block">Tu calificación</b><span class="row" style="gap:8px;flex-wrap:wrap">${estrellas(promedio(R.map(q=>q.estrellas)))}<span class="small">${nCalif(R.length)}</span></span></span>${nv?`<span class="pill pr">${nv} nueva${nv>1?'s':''}</span>`:''}</button>`}
+function verResenas(){const R=S.resenas||[];if(!R.length)return;const p=promedio(R.map(q=>q.estrellas));
+  const asp=Object.entries(ASPECTOS).map(([k,l])=>[l,R.map(q=>q.asp?.[k]).filter(Boolean)]).filter(([,L])=>L.length);
+  abrirHoja(`<div class="row between"><h2>Tu calificación</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div><div class="body">
+   <div class="row" style="gap:18px"><div style="text-align:center;flex:none"><div class="big num" style="font-size:52px">${fmt(p)}</div>${estrellas(p)}<div class="small">${nCalif(R.length)}</div></div>
+    <div class="grow stack" style="gap:6px">${[5,4,3,2,1].map(n=>{const c=R.filter(q=>q.estrellas===n).length;return `<div class="row" style="gap:8px"><span class="small num" style="width:10px">${n}</span><span class="mb grow"><i style="width:${c/R.length*100}%;background:var(--gold)"></i></span><span class="small num" style="width:20px;text-align:right">${c}</span></div>`}).join('')}</div></div>
+   ${asp.length?`<div>${asp.map(([l,L])=>`<div class="list-row"><span>${l}</span><span class="row" style="gap:8px">${estrellas(promedio(L))}<b class="num" style="min-width:26px;text-align:right">${fmt(promedio(L))}</b></span></div>`).join('')}</div>`:''}
+   <div>${R.map(q=>`<div class="list-row" style="align-items:flex-start">${avatar(q.alias)}<div class="grow stack" style="gap:4px"><b>${esc(q.alias)}</b>${resenaHTML(q)}</div></div>`).join('')}</div></div>`);
+  ls.set('gf-resenas-visto',Date.now());render()}
 function vCoach(){
   marcarVisto(S.me);const nom=S.coachNombre||'Génesis';
   return `<div class="stack" style="padding-top:12px"><div class="row" style="align-items:flex-end">${fotoCoach(96)}<div class="grow"><span class="small">Tu entrenadora · ${ENTRENA.titulo}</span><h1 style="font-size:26px">${esc(S.coachNombre||ENTRENA.nombre)}</h1></div></div>
    ${S.asig.length&&!restringido()?`<section class="card"><b>Rutinas que te asignó</b>${S.asig.map(a=>`<div class="list-row"><div class="grow"><b>${esc(a.nombre)}</b><div class="small">${(a.ejercicios||[]).length} ejercicios${a.dias?.length?' · '+a.dias.map(d=>NOMDIA[d]).join(', '):''}</div></div>${S.ses?'':`<button class="btn sm primary" onclick="iniciar('asig',${J(a.id)})">Empezar</button>`}</div>`).join('')}</section>`:''}
-   ${tarjetaSesiones()}${tarjetaRetos()}
+   ${tarjetaResena()}${tarjetaSesiones()}${tarjetaRetos()}
    <section class="card"><b>Mensajes</b>${hiloHTML(S.msgs)}${cajaMsg(S.me)}</section></div>`}
 
 /* Resumen que la app del cliente calcula al guardar un entreno, para que el coach vea tendencias
@@ -1722,6 +1782,7 @@ function vClientes(){const C=S.clientes;pedirNombres(C.map(c=>c.id));
     <span class="small" style="color:var(--ok-fg)">Mándales el enlace de Genefit. Entran, tocan «Soy nuevo», crean su cuenta con correo y clave, y aparecen aquí.</span>
     <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn primary sm" onclick="compartirLink()">Compartir enlace</button><button class="btn ghost sm" onclick="copiarLink()">Copiar enlace</button></div></section>
    <div class="grid3"><div class="tile"><span class="big">${C.length}</span><span class="tiny">Clientes</span></div><div class="tile"><span class="big" style="color:var(--accent)">${activos}</span><span class="tiny">Entrenaron hoy o ayer</span></div><div class="tile"><span class="big" style="color:var(--warn)">${nAt}</span><span class="tiny">Necesitan atención</span></div></div>
+   ${filaResenasCoach()}
    <div class="chips" role="group" aria-label="Filtro de clientes">${Object.entries(F).map(([k,[,l,n]])=>`<button class="chip" aria-pressed="${(S.filtro||'todos')===k}" onclick="S.filtro='${k}';render()">${l} · ${n}</button>`).join('')}</div>`;
   h+=lista.length?`<div class="stack s8">${lista.map(c=>{const [t,k]=estado(c),n=nombreCliente(c);return `<button class="card" style="padding:12px;border:0;text-align:left;color:var(--fg);flex-direction:row;align-items:center" onclick="abrirCliente(${J(c.id)})">${avatar(n)}<span class="grow" style="min-width:0"><b style="display:block">${esc(n)}${c.id===S.me?' (tú)':''}</b><span class="small" style="display:block">${esc(detalleLinea(c))}</span>${lineaTend(c)}</span><span class="pills"><span class="pill ${k}">${t}</span>${estancado(c)?'<span class="pill alerta">Estancado</span>':''}${conDolor(c)?'<span class="pill mal">Dolor</span>':''}${c.compPend?'<span class="pill ok">Comprobante</span>':''}${pillSes(c)}</span></button>`}).join('')}</div>`
     :`<div class="empty">${C.length?(S.filtro==='progresan'?'Nadie tiene récords en los últimos 30 días todavía.':'Nadie necesita atención. ¡Todos van al día!'):'Aún no tienes clientes. Cuando un cliente abra Genefit por primera vez, aparece aquí.'}</div>`;
@@ -1751,6 +1812,7 @@ function vClienteDet(){const d=S.det,c=S.clientes.find(x=>x.id===d.id)||{id:d.id
   return h+'</div>'}
 function detResumen(d,c,n){const dl=dolorDe(c),a=accesoDe(d.id);
   let h=d.id!==S.me?(c.ficha?`<section class="card"><div class="row between"><b>Ficha inicial</b><span class="small">${hace(c.ficha.fecha)}</span></div>${fichaFilas(c.ficha)}</section>`:`<section class="card"><b>Ficha inicial</b><span class="small">Todavía no llena su ficha. Se le pide al entrar a Genefit.</span></section>`):'';
+  {const q=(S.resenas||[]).find(x=>x.id===d.id);if(q)h+=`<section class="card"><b>Cómo te calificó</b>${resenaHTML(q)}</section>`}
   h+=dl?`<section class="card line" style="border-color:var(--danger)"><div class="row between"><b>Reporta dolor</b><span class="small">${hace(dl.fecha)}</span></div><div style="max-width:240px;margin:0 auto;width:100%">${mapaMusculos([],{color:m=>dl.z[m]?COLD[dl.z[m]]:'var(--m-off)'})}</div><span class="small" style="color:var(--fg)">${esc(zonasTxt(dl.z))}</span>${dl.nota?`<span class="small">«${esc(dl.nota)}»</span>`:''}<span class="small">En sus entrenos le marcamos los ejercicios que cargan esas zonas y le damos alternativas.</span></section>`:'';
   if(d.id!==S.me)h+=`<section class="card"><div class="row between"><b>Progresión automática</b><button class="switch" role="switch" aria-checked="${a?.progAuto!==false}" aria-label="Progresión automática" onclick="toggleProg(${J(d.id)},${a?.progAuto===false})"><i></i></button></div><span class="small">${a?.progAuto!==false?'Al empezar cada entreno, la app le sugiere subir el peso cuando completó las reps con RPE 8 o menos.':'Apagada: usa siempre el peso que pusiste en la rutina.'}</span></section>`;
   h+=`<section class="card"><b>Rutinas asignadas</b>${d.asig.length?d.asig.map(a=>`<div class="list-row"><div class="grow"><b>${esc(a.nombre)}</b><div class="small">${(a.ejercicios||[]).length} ejercicios · ${a.dias?.length?a.dias.map(x=>NOMDIA[x]).join(', '):'en rotación'}${a.nota?' · «'+esc(a.nota)+'»':''}</div></div><button class="btn sm ghost" onclick="editarRutina(${J(a.id)},'asignada')">Ajustar</button><button class="iconbtn" onclick="desasignar(${J(d.id)},${J(a.id)},this)" aria-label="Quitar ${esc(a.nombre)}">${IC.x}</button></div>`).join('')+'<span class="small">«Ajustar» cambia la rutina solo para este cliente; tu plantilla queda igual.</span>':'<span class="small">Sin rutinas asignadas. Asígnale una para que la vea en «Hoy».</span>'}</section>`;
@@ -1760,7 +1822,7 @@ function detResumen(d,c,n){const dl=dolorDe(c),a=accesoDe(d.id);
   const R=[...d.recs].sort((a,b)=>b.fecha-a.fecha).slice(0,8);
   if(R.length)h+=`<section class="card"><b>Récords</b>${R.map(r=>`<div class="list-row"><span class="grow">${esc(r.nombre)}</span><span class="num"><b>${fmt(r.kg)} kg</b> × ${r.reps} <span class="small">· ${hace(r.fecha)}</span></span></div>`).join('')}</section>`;
   if(d.id!==S.me){h+=cajaCompraPend(c)+cajaRutViejas(c.id)+cardPlanCoach(c,n)+cardSesionesCoach(c,n);
-    h+=`<section class="card"><b>Eliminar cliente</b><span class="small">Borra sus entrenos, récords, rutinas y mensajes, y le cierra el acceso a Genefit. Lo puedes reactivar después desde «Sesiones», pero sus datos borrados no vuelven.</span>${S.sinReglasAcceso?'<span class="small" style="color:var(--warn)">Para eliminar clientes falta pegar las reglas nuevas de Firestore en la consola de Firebase.</span>':`<button class="btn danger block" onclick="eliminarCliente(${J(d.id)},this)">Eliminar a ${esc(n)}</button>`}</section>`}
+    h+=`<section class="card"><b>Eliminar cliente</b><span class="small">Borra sus entrenos, récords, rutinas, mensajes y calificación, y le cierra el acceso a Genefit. Lo puedes reactivar después desde «Sesiones», pero sus datos borrados no vuelven.</span>${S.sinReglasAcceso?'<span class="small" style="color:var(--warn)">Para eliminar clientes falta pegar las reglas nuevas de Firestore en la consola de Firebase.</span>':`<button class="btn danger block" onclick="eliminarCliente(${J(d.id)},this)">Eliminar a ${esc(n)}</button>`}</section>`}
   return h}
 function detProgreso(d,c){const H=d.hist,w=porSemana(H),k=S.semVar||'entrenos',L=ejerciciosHechos(H),T=tendencias(H);
   const U={entrenos:['Entrenos',v=>v+(v===1?' entreno':' entrenos')],volumen:['Volumen',v=>kg(v)+' kg'],series:['Series',v=>v+' series']};
@@ -1897,6 +1959,7 @@ async function eliminarCliente(cid,b){if(!b.dataset.ok){b.dataset.ok=1;b.textCon
   const ok=await escribir(async()=>{
     await S.db.doc('acceso/'+cid).set({bloqueado:true,eliminado:true,alias,eliminadoEl:Date.now()},{merge:true});
     for(const c of['historial','records','asignadas','mensajes','medidas','fotos']){const q=await S.db.collection(`clientes/${cid}/${c}`).get();for(const x of q.docs)await x.ref.delete()}
+    if(!S.sinReglasResenas)await S.db.doc('resenas/'+cid).delete();
     await S.db.doc('clientes/'+cid).delete()},`${alias} fue eliminado`);
   if(ok)cerrarCliente();else{b.disabled=false;b.textContent='Eliminar cliente'}}
 function vPagos(){const C=S.clientes.filter(c=>c.id!==S.me).map(c=>({c,n:nombreCliente(c),p:estadoSes(c),s:sesCli(c)}));
