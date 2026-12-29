@@ -16,6 +16,8 @@ Esta guía explica cómo están protegidos y los pasos que hay que hacer **una v
 | Comprobantes de pago SINPE | ✅ (los adjunta) | ✅ (los revisa) | ❌ | ❌ |
 | Zonas de dolor que reporta | ✅ | ✅ | ❌ | ❌ |
 | Su nombre y número en un reto (solo si se une) | ✅ | ✅ | ✅ | ❌ |
+| Calificación que le da a su coach | ✅ (la pone, cambia o quita) | ✅ (la ve, no la puede cambiar) | ❌ | ❌ |
+| Promedio de las calificaciones (desde 3) | ✅ | ✅ | ✅ | ❌ |
 | Número SINPE y precio por sesión | ✅ | ✅ | ✅ | ❌ |
 | Ganancias, gastos y seguimiento (`ganancias.html`) | ❌ | ✅ (solo quien administra) | ❌ | ❌ |
 
