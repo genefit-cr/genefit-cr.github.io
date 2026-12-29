@@ -214,34 +214,31 @@ try {
   await ver(C, 'Empuje');
   await C.getByRole('tab', { name: 'Cuerpo' }).click();
   await ver(C, 'no comparte sus medidas');
-  // Evaluación con los 6 pliegues: cuatro de ellos, el sexo y la edad dan el % de grasa (Durnin-Womersley y Siri)
-  const cuentas = await C.evaluate(() => {
-    const h = { triceps: 10, biceps: 5, subescapular: 15, cresta: 15 }, m = { triceps: 20, biceps: 8, subescapular: 15, cresta: 20 };
-    return [grasaPliegues('m', 30, h), grasaPliegues('f', 39, m), grasaPliegues('f', 17, m), grasaPliegues('m', 16, h), grasaPliegues(null, 30, h),
-      grasaPliegues('m', 30, { ...h, cresta: undefined }), grasaPliegues('m', 30, { ...h, biceps: 1 })];
-  });
-  if (JSON.stringify(cuentas) !== JSON.stringify([20.4, 31.2, 29.2, null, null, null, null])) problemas.push('Cálculo de pliegues mal: ' + JSON.stringify(cuentas));
+  // Evaluación con cinta: cresta ilíaca, estatura y sexo dan el % de grasa (RFM), desde los 20 años
+  const cuentas = await C.evaluate(() => [grasaCinta('m', 30, 175, 90), grasaCinta('f', 30, 165, 85), grasaCinta('f', 19, 165, 85), grasaCinta(null, 30, 165, 85), grasaCinta('m', 30, null, 90), grasaCinta('m', 30, 1.75, 90)]);
+  if (JSON.stringify(cuentas) !== JSON.stringify([25.1, 37.2, null, null, null, null])) problemas.push('Cálculo de grasa mal: ' + JSON.stringify(cuentas));
   await C.getByRole('button', { name: '+ Registrar' }).click();
   const sx = await C.locator('#ev-sx [aria-checked="true"]').innerText(); if (!/Mujer/.test(sx)) problemas.push('La evaluación no tomó el sexo del perfil: ' + sx);
   if (await C.inputValue('#ev-edad') !== '30') problemas.push('La evaluación no tomó la edad de la ficha');
   await C.fill('#ev-peso', '62');
-  for (const [k, v] of [['triceps', '2'], ['subescapular', '1.5'], ['biceps', '0.8'], ['cresta', '20'], ['abdominal', '2.4'], ['muslo', '2.55']]) await C.fill('#ev-pl-' + k, v);
-  // Un número escrito en mm por costumbre no se acepta como cm
-  await ver(C, 'Revisa cresta ilíaca: va en cm'); await C.click('#ev-ok');
-  if (!await C.locator('#ev-ok').isVisible() || await C.inputValue('#ev-grasa')) problemas.push('Aceptó 20 cm en cresta ilíaca');
-  await C.fill('#ev-pl-cresta', '5'); await ver(C, '5 cm son 50 mm');
-  await C.fill('#ev-pl-cresta', '2');
+  for (const [k, v] of [['triceps', '28'], ['subescapular', '84'], ['biceps', '27.5'], ['cresta', '850'], ['abdominal', '82'], ['muslo', '54']]) await C.fill('#ev-ci-' + k, v);
+  await ver(C, 'falta la estatura');
+  await C.click('#ev-ok'); await ver(C, 'Revisa cresta ilíaca');
+  await C.fill('#ev-ci-cresta', '85'); await C.fill('#ev-estatura', '165');
   await ver(C, 'Grasa estimada');
-  if (await C.inputValue('#ev-grasa') !== '31.2') problemas.push('No se puso sola la grasa: ' + await C.inputValue('#ev-grasa'));
-  await C.fill('#ev-grasa', '25'); await C.fill('#ev-pl-cresta', '2.1');
+  if (await C.inputValue('#ev-grasa') !== '37.2') problemas.push('No se puso sola la grasa: ' + await C.inputValue('#ev-grasa'));
+  await C.fill('#ev-grasa', '25'); await C.fill('#ev-ci-cresta', '86');
   if (await C.inputValue('#ev-grasa') !== '25') problemas.push('El cálculo borró la grasa escrita a mano');
-  await C.fill('#ev-grasa', ''); await C.fill('#ev-pl-cresta', '2');
-  if (await C.inputValue('#ev-grasa') !== '31.2') problemas.push('Al borrar la grasa a mano no volvió el cálculo');
-  await foto(C, 'evaluacion-pliegues');
+  await C.fill('#ev-grasa', ''); await C.fill('#ev-ci-cresta', '85');
+  if (await C.inputValue('#ev-grasa') !== '37.2') problemas.push('Al borrar la grasa a mano no volvió el cálculo');
   if (/pliegue/i.test(await C.innerText('body'))) problemas.push('El formulario dice «pliegues»');
+  await C.waitForTimeout(3500); await foto(C, 'evaluacion-cinta');
   await C.click('#ev-ok'); await C.locator('#ev-ok').waitFor({ state: 'detached' });
   const card = (await C.locator('section.card', { hasText: 'Evaluaciones de' }).innerText()).replace(/\s+/g, ' ');
-  if (!/Tríceps 2 cm Subescapular 1,5 cm Bíceps 0,8 cm Cresta ilíaca 2 cm Abdominal 2,4 cm Muslo anterior 2,55 cm/.test(card) || /pliegue| mm/i.test(card)) problemas.push('Las medidas guardadas se ven mal: ' + card);
+  if (!/Tríceps 28 cm Subescapular 84 cm Bíceps 27,5 cm Cresta ilíaca 85 cm Abdominal 82 cm Muslo anterior 54 cm Estatura 165 cm/.test(card) || /pliegue| mm/i.test(card)) problemas.push('Las medidas guardadas se ven mal: ' + card);
+  await C.getByRole('button', { name: '+ Registrar' }).click();
+  if (await C.inputValue('#ev-estatura') !== '165') problemas.push('No recordó la estatura');
+  await C.evaluate(() => cerrarHoja());
   await foto(C, 'evaluacion-guardada');
   await C.getByRole('tab', { name: 'Resumen' }).click();
   await foto(C, 'detalle-cliente');
