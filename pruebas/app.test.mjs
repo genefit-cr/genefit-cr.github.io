@@ -163,7 +163,7 @@ try {
   await K.waitForFunction(() => !S.ses && S.hist.length === 2, null, { timeout: 15000 });
   await K.evaluate(() => cerrarHoja());
   await K.evaluate(() => { S.progTab = 'resumen'; irA('progreso'); });
-  await ver(K, 'Por semana'); await ver(K, 'Series por músculo'); await ver(K, 'Pecho');
+  await ver(K, 'Has levantado'); await ver(K, 'Músculos trabajados'); await ver(K, 'Pecho');
   await K.getByRole('button', { name: /entrenos?$/ }).first().click();
   await ver(K, 'Empuje ·');
   await foto(K, 'prog-resumen');
@@ -254,7 +254,7 @@ try {
   await C.evaluate(() => cerrarChat());
   await C.waitForFunction(() => S.clientes.find(x => x.alias === 'Ana Pérez')?.tend?.ses30 === 2, null, { timeout: 15000 });
   await C.evaluate(() => { S.filtro = 'progresan'; irA('clientes'); });
-  await ver(C, 'récords en 30 días');
+  await ver(C, 'récords de tus clientes en 30 días');
   await foto(C, 'coach-lista');
   await C.evaluate(() => { const c = S.clientes.find(x => x.alias === 'Ana Pérez'); abrirCliente(c.id); });
   await C.getByRole('tab', { name: 'Progreso' }).click();
