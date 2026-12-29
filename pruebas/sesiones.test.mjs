@@ -58,6 +58,24 @@ try {
   // Marcar otra el mismo día pide confirmar; la última del paquete no cierra el acceso ese día
   await C.evaluate(() => irA('pagos')); await foto(C, '6-lista'); await boton(C, 'Marcar sesión').click(); await foto(C, '7-marcar'); await boton(C, 'Descontar 1 sesión').click(); await C.getByRole('button', { name: 'Ya tiene una sesión ese día' }).click(); await ver(C, 'Le quedan 0.');
   await K.waitForFunction(() => sesDe(S.perfil, S.acceso).rest === 0); igual('La última sesión cierra el acceso ese día', await K.evaluate(() => restringido()), null);
+  // Marcada la última: entrena esa vez, y al guardar el entreno se cierra aunque sea el mismo día (antes seguía abierto hasta la medianoche)
+  igual('Motivo en el panel', await C.evaluate(() => motivoAcceso(S.clientes.find(c => c.id === L))), 'le marcaste una sesión hoy y todavía no la entrena');
+  await K.evaluate(() => { iniciar('asig', 'a1'); S.ses.ejercicios[0].sets[0].kg = 20; marcar(0, 0); S.ses.descFin = 0; abrirTerminar(); }); await K.click('#btnGuardar'); await K.waitForFunction(() => !S.ses && S.hist.length === 1);
+  await K.waitForFunction(() => restringido() === 'vencido'); await K.evaluate(() => { cerrarHoja(); irA('hoy'); });
+  // Génesis le asigna otra rutina: el panel avisa que no tiene nada pago; ella la ve, pero no la puede empezar
+  await C.evaluate(() => { cerrarHoja(); abrirAsignar(S.plantillas[1].id, L); }); await ver(C, 'Laura no tiene nada pago'); await C.waitForTimeout(3000); await C.evaluate(() => [...document.querySelectorAll('#sheet .notice')].at(-1).scrollIntoView({ block: 'center' })); await foto(C, '12-asignar-sin-pago');
+  await C.getByRole('button', { name: /^Asignar a 1 cliente/ }).click(); await K.waitForFunction(() => S.asig.length === 2);
+  await ver(K, 'Tus rutinas'); await ver(K, 'Comprar para empezar'); await K.waitForTimeout(3000); await K.evaluate(() => scrollTo(0, 0)); await foto(K, '13-rutina-cerrada');
+  igual('Botones de empezar', await K.getByRole('button', { name: 'Empezar', exact: true }).count(), 0);
+  for (const a of [['asig', 'a1'], ['libre']]) { await K.evaluate(a => iniciar(...a), a); igual('Empieza sin pagar: ' + a[0], await K.evaluate(() => !!S.ses), false); }
+  for (const [t, x] of [['progreso', 'Progreso'], ['coach', 'Mensajes']]) { await K.evaluate(t => irA(t), t); await ver(K, x); igual('Abierto sin pagar: ' + t, await K.evaluate(() => abiertoVencido()), true); }
+  // Sesión de cortesía: abre la rutina, no cuenta como ingreso y se puede quitar
+  await K.evaluate(() => irA('hoy')); await C.evaluate(() => abrirCliente(L)); await boton(C, 'Dar 1 sesión de cortesía').waitFor(); await C.waitForTimeout(3000); await C.evaluate(() => [...document.querySelectorAll('#view button')].find(b => b.textContent.startsWith('Dar 1')).scrollIntoView({ block: 'center' })); await foto(C, '14-cortesia');
+  await boton(C, 'Dar 1 sesión de cortesía').click(); await boton(C, 'Toca otra vez para regalarle 1 sesión').click(); await ver(C, 'Sesión de cortesía lista');
+  await K.waitForFunction(() => sesDe(S.perfil, S.acceso).rest === 1 && !restringido()); await ver(K, /Ya hiciste la de hoy/);
+  igual('La cortesía no es ganancia', await C.evaluate(() => listaPagos().filter(p => p.cid === L).map(p => p.c)), [2]); igual('La cortesía no se ajusta como compra', await C.evaluate(() => comprasAjustables(S.clientes.find(c => c.id === L)).length), 1);
+  await C.locator('details', { hasText: 'Compras (' }).locator('summary').click(); await boton(C, 'Quitar').click(); await boton(C, 'Toca otra vez').click(); await K.waitForFunction(() => restringido() === 'vencido');
+  await C.evaluate(() => S.db.doc(`clientes/${L}/asignadas/${S.plantillas[1].id}`).delete()); await K.waitForFunction(() => S.asig.length === 1); await C.evaluate(() => { S.det = null; S.vista = null; irA('pagos'); });
   // Al día siguiente ya no entra
   igual('Al día siguiente', await K.evaluate(() => { const v = Date.now; Date.now = () => v() + 864e5; const r = restringido(); Date.now = v; return r; }), 'vencido');
   // Con plan mensual

@@ -152,7 +152,7 @@ try {
   const guardado = await K.evaluate(() => S.hist[0]?.detalle?.[0]?.sets);
   if (!guardado || guardado[0].t !== 'w' || guardado[0].rpe !== 8.5) problemas.push('No se guardó tipo/RPE: ' + JSON.stringify(guardado));
   // Etapa 3: segundo entreno y estadísticas
-  await K.evaluate(() => iniciar('asig', S.asig[0].id));
+  await K.evaluate(() => { S.acceso = { ...S.acceso, extra: Date.now() }; iniciar('asig', S.asig[0].id); });
   await ver(K, 'Agregar serie');
   const sg = await K.evaluate(() => [S.ses.ejercicios[0].sug?.accion, S.ses.ejercicios[0].sets[1].kg]);
   if (sg[0] !== 'sube' || sg[1] !== 62.5) problemas.push('Progresión automática: esperaba subir a 62,5 y dio ' + JSON.stringify(sg));
@@ -295,7 +295,7 @@ try {
   await K.getByRole('button', { name: 'Guardar' }).click();
   await ver(K, 'hombros (moderado)');
   await ver(K, 'cargan zonas que debes cuidar');
-  await K.evaluate(() => iniciar('asig', S.asig[0].id));
+  await K.evaluate(() => { S.acceso = { ...S.acceso, extra: Date.now() }; iniciar('asig', S.asig[0].id); });
   await ver(K, 'donde te duele.');
   await foto(K, 'dolor-sesion');
   const iAviso = await K.evaluate(() => S.ses.ejercicios.findIndex(e => enRiesgo(e.nombre).length));
