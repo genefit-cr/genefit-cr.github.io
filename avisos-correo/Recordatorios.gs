@@ -77,13 +77,17 @@ function mensaje(n, t, ahora) {
     b: '¡Hola, ' + n + '!\n\n' + (t.man ? 'Mañana' : 'Hoy') + ' tienes entrenamiento ' + horaTxt(t.h) + ' con Gene.\n' + (t.man ? 'Descansa bien y deja lista tu ropa.' : FRASES[Math.floor((ahora + CR) / 864e5) % FRASES.length]) };
 }
 
+function correoDe(para, m) {
+  return { to: para, name: 'Genefit', subject: m.t,
+    body: m.b + '\n\nVer tu rutina: https://genefit-cr.github.io\n\nPara no recibir estos recordatorios, entra a Genefit, toca tu inicial arriba a la derecha y apágalos.' };
+}
+
 function entregar(r, m) {
   let ok = false;
   r.subs = (r.subs || []).filter(s => { const c = avisarTelefono(s); if (c >= 200 && c < 300) ok = true; return c !== 404 && c !== 410; });
   if (ok) return true;
   if (!r.e || !hayCupo('CUPO_REC', MAX_RECORDATORIOS)) return false;
-  MailApp.sendEmail({ to: r.e, name: 'Genefit', subject: m.t,
-    body: m.b + '\n\nVer tu rutina: https://genefit-cr.github.io\n\nPara no recibir estos recordatorios, entra a Genefit, toca tu inicial arriba a la derecha y apágalos.' });
+  MailApp.sendEmail(correoDe(r.e, m));
   return true;
 }
 
@@ -133,3 +137,9 @@ const b32 = n => n.toString(16).padStart(64, '0').match(/../g).map(x => parseInt
 const bytesDe = t => Utilities.newBlob(t).getBytes();
 const sha = b => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, b);
 const web = b => Utilities.base64EncodeWebSafe(b.map(x => x > 127 ? x - 256 : x)).replace(/=+$/, '');
+
+// Manda un recordatorio de muestra a DESTINOS, con el mismo texto que recibe un cliente. Desde el editor: Ejecutar → probarRecordatorio.
+function probarRecordatorio() {
+  const m = mensaje('Hacziel', { h: '18:00' }, Date.now());
+  MailApp.sendEmail(correoDe(PropertiesService.getScriptProperties().getProperty('DESTINOS'), m));
+}
