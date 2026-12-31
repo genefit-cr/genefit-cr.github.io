@@ -2,10 +2,13 @@
    función recordar, cada 15 minutos.
    La app avisa cuando cambian los días u horas de alguien (tipo «horario»). Las horas se leen de Firestore,
    donde solo las escribe la coach: nadie puede programarse correos por su cuenta.
+   El correo de cada cliente se anota la primera vez que abre Genefit, aunque todavía no tenga horas:
+   así, cuando la coach las pone, el recordatorio sale solo, sin que la persona haga nada.
    El aviso llega al teléfono si la persona lo activó; si no, por correo.
    La llave de los avisos al teléfono se crea una vez aquí (prepararLlave) y la parte privada nunca sale de este proyecto. */
 const CR = -6 * 36e5; // Costa Rica no cambia de hora
 const MAX_RECORDATORIOS = 35; // correos al día; con los 60 de Codigo.gs no se pasa del tope de Gmail (100)
+const MAX_ANOTADOS = 1500; // las propiedades del programa tienen tope de tamaño
 const FRASES = ['Cada sesión suma. ¡Vamos con todo!', 'Llegar ya es ganar la mitad.', 'Hoy das un paso más hacia tu meta.', 'Tu esfuerzo de hoy se nota mañana.',
   'Tienes más fuerza de la que crees.', 'Un día a la vez, un kilo a la vez.', 'Tu yo de mañana te lo va a agradecer.'];
 // Solo los servicios de avisos de los navegadores: el servidor no visita ninguna otra dirección.
@@ -17,7 +20,7 @@ function programar(d) {
   const yo = uidDe(d.sesion), cid = typeof d.cid === 'string' ? d.cid : yo;
   if (!/^[\w-]{1,128}$/.test(yo) || !/^[\w-]{1,128}$/.test(cid)) return;
   // Firestore solo entrega estos datos a la misma persona o a la coach.
-  const a = leer('acceso/' + cid, d.sesion), c = a && leer('clientes/' + cid, d.sesion);
+  const c = leer('clientes/' + cid, d.sesion), a = (c && leer('acceso/' + cid, d.sesion)) || {};
   if (!c) return;
   const dias = ((a.dias && a.dias.arrayValue && a.dias.arrayValue.values) || []).map(v => +v.integerValue), h = (a.horas && a.horas.mapValue && a.horas.mapValue.fields) || {}, horas = {};
   dias.forEach(x => { const v = h[x] && h[x].stringValue; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '')) horas[x] = v; });
@@ -25,7 +28,8 @@ function programar(d) {
   candado.waitLock(10000);
   try {
     const k = 'R_' + cid, r = JSON.parse(P.getProperty(k) || '{}');
-    if (!Object.keys(horas).length || no('eliminado')) { P.deleteProperty(k); return; }
+    if (no('eliminado')) { P.deleteProperty(k); return; }
+    if (!r.horas && !Object.keys(horas).length && (cid !== yo || P.getKeys().length > MAX_ANOTADOS)) return;
     r.n = limpio(c.alias && c.alias.stringValue).split(' ')[0]; r.horas = horas; r.hasta = no('bloqueado') ? 0 : Math.max(0, +d.hasta || 0);
     if (cid === yo) { // el correo, apagarlos y los teléfonos solo los decide cada quien
       const correo = datosDe(d.sesion).email; if (typeof correo === 'string' && correo.length < 200) r.e = correo;

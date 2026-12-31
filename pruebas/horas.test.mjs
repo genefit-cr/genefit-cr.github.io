@@ -38,6 +38,8 @@ try {
   await K.evaluate(() => { ls.set('gf-saludo-' + S.me, true); return S.db.doc(BASE()).update({ ficha: { edad: 30, fecha: Date.now(), tiempo: '1 a 3 años', nivel: 'Intermedio', exp: ['Ninguna'], pat: ['Ninguna'], les: ['Ninguna'] } }); });
   const espera = async (que, f) => { for (let i = 0; i < 60; i++) { const x = f(); if (x) return x; await new Promise(r => setTimeout(r, 200)); } mal.push('No llegó: ' + que); return {}; };
   const uidL = await C.evaluate(() => L), hoy = await C.evaluate(() => hoyDow()), otro = (hoy + 3) % 7, dias = [hoy, otro].sort();
+  // Sin horas todavía, abrir la app ya anota el correo del cliente
+  await espera('correo anotado', () => av.find(x => x.tipo === 'horario' && !x.cid));
   // Génesis pone días y horas: la primera hora se copia a los demás días y cada una se cambia aparte
   await C.evaluate(() => S.db.doc(`clientes/${L}/asignadas/a1`).set({ nombre: 'Empuje', ejercicios: S.plantillas[0].ejercicios, dias: [], fecha: Date.now() }));
   await C.evaluate(() => { abrirCliente(L); }); await C.waitForFunction(() => S.asigDe?.[L]?.length); await boton(C, 'Programar').click(); await ver(C, 'Días y horas de Laura');
@@ -48,7 +50,7 @@ try {
   const chat = await K.waitForFunction(() => S.msgs?.at(-1)?.texto).then(x => x.jsonValue()); if (!/a las 6:00 p\. m\./.test(chat) || !/a las 6:30 a\. m\./.test(chat)) mal.push('Mensaje: ' + chat);
   // La app le avisa al programa: la coach por el cliente, y el cliente por sí mismo
   const deC = await espera('aviso de la coach', () => av.find(x => x.tipo === 'horario' && x.cid === uidL)); igual('Con vencimiento', deC.hasta > Date.now(), true); igual('Sin correo ajeno', 'sub' in deC, false);
-  const deK = await espera('aviso del cliente', () => av.find(x => x.tipo === 'horario' && !x.cid)); igual('Encendido', deK.off, false);
+  const deK = await espera('aviso del cliente', () => av.find(x => x.tipo === 'horario' && !x.cid && x.hasta)); igual('Encendido', deK.off, false);
   igual('Lo que arma el aviso', await K.evaluate(async () => (await (await caches.open('gf-datos')).match('./recordatorio.json')).json()), { n: 'Laura', horas: { [hoy]: '18:00', [otro]: '06:30' } });
   // El cliente ve la hora
   await K.evaluate(() => irA('hoy')); await ver(K, /Rutina de hoy, 6:00 p\. m\./); await ver(K, /Tus días:/); await K.evaluate(() => scrollTo(0, 0)); await foto(K, '2-hoy');
@@ -56,8 +58,8 @@ try {
   await K.evaluate(() => { Notification.requestPermission = async () => { Object.defineProperty(Notification, 'permission', { get: () => 'granted', configurable: true }); return 'granted'; };
     Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); let s = null; const pm = { getSubscription: async () => s, subscribe: async o => s = { endpoint: 'https://fcm.googleapis.com/fcm/send/prueba123', options: o, unsubscribe: async () => { s = null; window.suelto = true; } } };
     navigator.serviceWorker.getRegistration = async () => ({ pushManager: pm }); render(); });
-  await al(K, 'Que no se te pase tu entreno'); await foto(K, '3-activar'); await boton(K, 'Activar recordatorio').click(); await ver(K, 'Listo: te avisamos en este teléfono');
-  await espera('teléfono anotado', () => av.find(x => x.sub === 'https://fcm.googleapis.com/fcm/send/prueba123')); igual('La tarjeta se va', await K.getByText('Que no se te pase tu entreno').count(), 0);
+  await al(K, 'Recordatorio en este teléfono'); await foto(K, '3-activar'); await boton(K, 'Recibirlo en este teléfono').click(); await ver(K, 'Listo: te avisamos en este teléfono');
+  await espera('teléfono anotado', () => av.find(x => x.sub === 'https://fcm.googleapis.com/fcm/send/prueba123')); igual('La tarjeta se va', await K.getByText('Recordatorio en este teléfono').count(), 0);
   // Se apagan desde la cuenta
   await K.evaluate(() => abrirCuenta()); await ver(K, 'Te llegan a este teléfono'); await K.waitForTimeout(400); await foto(K, '4-cuenta'); await K.getByRole('switch', { name: 'Recordatorios de entreno' }).click(); await ver(K, 'Apagados');
   igual('Apagar', !!(await espera('apagado', () => av.find(x => x.off && x.quita))).off, true); await K.evaluate(() => cerrarHoja());

@@ -8,7 +8,7 @@ const DOCS = {}, resp = (c, o = {}) => ({ getResponseCode: () => c, getContentTe
 class Reloj extends Date { constructor(...a) { a.length ? super(...a) : super(ahora); } static now() { return ahora; } }
 const con = b => [...b].map(x => x > 127 ? x - 256 : x);
 const ctx = vm.createContext({ console: { warn(x) { if (/Error/.test(x)) throw new Error(x); }, log() {} }, Date: Reloj,
-  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v), deleteProperty: k => props.delete(k), getProperties: () => Object.fromEntries(props) }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v), deleteProperty: k => props.delete(k), getProperties: () => Object.fromEntries(props), getKeys: () => [...props.keys()] }) },
   CacheService: { getScriptCache: () => ({ get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, ContentService: { createTextOutput: t => t },
   Utilities: { base64DecodeWebSafe: t => Buffer.from(t, 'base64url'), newBlob: b => ({ getDataAsString: () => b.toString(), getBytes: () => con(Buffer.from(b)) }), getUuid: randomUUID, DigestAlgorithm: { SHA_256: 1 },
@@ -30,7 +30,10 @@ pon('laura', 'Laura Mora', { 0: '18:00', 2: '06:30', 4: '13:00' }); ahora = cr(0
 horario('laura', {}, 'falsa'); horario('intruso', { cid: 'laura' }); assert.equal(R('laura'), null, 'nadie más la anota');
 horario('coach', { cid: 'laura' }); assert.equal(R('laura').e, undefined, 'la coach no trae el correo del cliente'); assert.deepEqual(corre(cr(0, 16)), [0, 0], 'sin correo ni teléfono, espera');
 horario('laura'); assert.equal(R('laura').e, 'laura@genefit.test');
-pon('nadie', 'Nadie', {}); horario('nadie', { horas: { 0: '10:00' } }); assert.equal(R('nadie'), null, 'sin horas de la coach no se programa');
+pon('nadie', 'Nadie', {}); horario('nadie', { horas: { 0: '10:00' } }); assert.deepEqual(R('nadie').horas, {}, 'sin horas de la coach no se programa'); assert.deepEqual(corre(cr(0, 8, 30)), [0, 0]);
+// Sale solo: el correo quedó anotado al abrir la app y basta con que la coach ponga la hora
+delete DOCS['acceso/nadie']; props.delete('R_nadie'); horario('nadie'); assert.equal(R('nadie').e, 'nadie@genefit.test', 'recién registrado, sin acceso todavía');
+pon('nadie', 'Nadie', { 0: '11:00' }); horario('coach', { cid: 'nadie' }); assert.deepEqual(corre(cr(0, 9)), [1, 0], 'sin que el cliente haga nada'); correos.length = 0; props.delete('R_nadie');
 
 // Dos horas antes, una sola vez, con nombre y hora
 assert.deepEqual(corre(cr(0, 15, 45)), [0, 0], 'todavía no'); assert.deepEqual(corre(cr(0, 16)), [1, 0], 'dos horas antes'); assert.deepEqual(corre(cr(0, 16, 15)), [0, 0], 'sin repetir');
