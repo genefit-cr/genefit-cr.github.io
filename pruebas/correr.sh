@@ -7,7 +7,7 @@ cd "$AQUI"
 [ -d node_modules ] || npm install --no-audit --no-fund
 # Copia de la app conectada a los emuladores
 SITIO="$(mktemp -d)"
-cp -r "$RAIZ"/{index.html,ganancias.html,icons,manifest.webmanifest,sw.js,anim3d.js,vendor,ejercicios3d,portada} "$SITIO"/
+cp -r "$RAIZ"/{index.html,ganancias.html,icons,manifest.webmanifest,sw.js,anim3d.js,reporte-pdf.js,vendor,ejercicios3d,portada} "$SITIO"/
 for PAGINA in index.html ganancias.html; do python3 - "$SITIO/$PAGINA" <<'PY'
 import re, sys; p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 a = "S.auth=firebase.auth();S.db=firebase.firestore();"
@@ -32,5 +32,5 @@ correr() { npx firebase emulators:exec --only firestore,auth --project genefit-t
   | grep -vE "MetadataLookup|trace-warnings|^i  |^⚠|^✔|GrpcConnection|^\s*$|for '(create|update|delete|get|list)'|No matching allow|PERMISSION_DENIED"; return "${PIPESTATUS[0]}"; }
 FALLO=0
 for PRUEBA in "${@:-reglas.test.mjs firestore.rules}" ; do correr "node $PRUEBA" || FALLO=1; done
-if [ $# -eq 0 ]; then for PRUEBA in ganancias correo recordatorios horas avisos app cliente sesiones dias calificacion meta medallas peso datos-raros; do correr "node $PRUEBA.test.mjs" || FALLO=1; done; fi
+if [ $# -eq 0 ]; then for PRUEBA in ganancias correo recordatorios horas avisos app cliente sesiones dias calificacion meta medallas peso datos-raros reportes; do correr "node $PRUEBA.test.mjs" || FALLO=1; done; fi
 exit $FALLO
