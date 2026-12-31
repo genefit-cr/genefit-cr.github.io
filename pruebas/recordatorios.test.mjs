@@ -17,7 +17,7 @@ const ctx = vm.createContext({ console: { warn(x) { if (/Error/.test(x)) throw n
   UrlFetchApp: { fetch: (u, o) => { if (o.method === 'post') { push.push([u, o.headers]); return resp(codigo); }
     const [col, id] = u.split('/').slice(-2), [uid, firma] = [JSON.parse(Buffer.from(o.headers.Authorization.split('.')[1], 'base64url')).user_id, o.headers.Authorization.split('.')[2]];
     return firma === 'buena' && (uid === id || uid === 'coach') && DOCS[col + '/' + id] ? resp(200, { fields: DOCS[col + '/' + id] }) : resp(403); } } });
-for (const f of ["Codigo.gs", "Recordatorios.gs", "Reportes.gs"]) vm.runInContext(readFileSync(new URL('../avisos-correo/' + f, import.meta.url), 'utf8'), ctx);
+for (const f of ["Codigo.gs", "Recordatorios.gs", "Reportes.gs", "ReportePDF.gs"]) vm.runInContext(readFileSync(new URL('../avisos-correo/' + f, import.meta.url), 'utf8'), ctx);
 const sesion = (uid, firma = 'buena') => 'x.' + Buffer.from(JSON.stringify({ user_id: uid, email: uid + '@genefit.test' })).toString('base64url') + '.' + firma;
 const horario = (uid, x = {}, firma) => assert.equal(ctx.doPost({ postData: { contents: JSON.stringify({ tipo: 'horario', sesion: sesion(uid, firma), hasta: 4e12, ...x }) } }), 'ok');
 const pon = (id, alias, horas, x = {}) => { DOCS['clientes/' + id] = { alias: { stringValue: alias } }; DOCS['acceso/' + id] = { dias: { arrayValue: { values: Object.keys(horas).map(d => ({ integerValue: d })) } }, horas: { mapValue: { fields: Object.fromEntries(Object.entries(horas).map(([d, h]) => [d, { stringValue: h }])) } }, ...x }; };

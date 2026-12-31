@@ -1,6 +1,6 @@
 /* PDF de la evaluación del mes. Lo usan la app (Descargar PDF) y el programa de correos: avisos-correo/ReportePDF.gs es una copia exacta de este archivo.
    Dibuja el PDF a mano, sin librerías, para que salga igual en el teléfono y en Google. PDFMES.crear(r) devuelve los bytes (0 a 255). */
-const PDFMES = (() => {
+var PDFMES = (() => {
   const W = 612, H = 792, M = 44, A = W - 2 * M; // carta
   const C = { bg: '#0E1013', card: '#191C21', alza: '#262B33', fg: '#F2F3F0', gris: '#AEB5BF', tenue: '#868D98', up: '#5FE08A' }, ACENTO = { m: '#529FFF', f: '#FF6699' };
   // Anchos de Helvetica (normal y negrita), del espacio a la virgulilla
@@ -18,6 +18,7 @@ const PDFMES = (() => {
   const corto = (t, an, z, b) => { t = String(t); if (ancho(t, z, b) <= an) return t; while (t && ancho(t + '…', z, b) > an) t = t.slice(0, -1); return t.trim() + '…'; };
 
   function crear(r) {
+    r = JSON.parse(JSON.stringify(r).replace(/[\u00a0\u2009\u202f]/g, ' ')); // espacios finos: la letra del PDF no los tiene
     const ac = ACENTO[r.s] || '#CBF23F', P = []; let o, y;
     const caja = (x, t, w, h, q, c) => { q = Math.min(q, w / 2, h / 2); const k = q * .4477, b = H - t - h, u = H - t, d = x + w, n = (...v) => v.map(f2).join(' ');
       if (w > 0 && h > 0) o.push(rgb(c) + ' rg ' + n(x + q, b) + ' m ' + n(d - q, b) + ' l ' + n(d - k, b, d, b + k, d, b + q) + ' c ' + n(d, u - q) + ' l ' + n(d, u - k, d - k, u, d - q, u) + ' c ' + n(x + q, u) + ' l ' + n(x + k, u, x, u - k, x, u - q) + ' c ' + n(x, b + q) + ' l ' + n(x, b + k, x + k, b, x + q, b) + ' c f'); };
@@ -50,7 +51,7 @@ const PDFMES = (() => {
     if (r.semanas.length === 4) { titulo('Tu ritmo del mes', 134); const w = (A - 12) / 2; [['Entrenos', 0], ['Kilos levantados', 1]].forEach(([t, k], j) => { const x = M + j * (w + 12), mx = Math.max(1, ...r.semanas.map(s => s[k])), g = (w - 32 - 36) / 4; caja(x, y, w, 134, 12, C.card); txt(x + 16, y + 21, t, 10.5, 1, C.gris);
         r.semanas.forEach((s, i) => { const h = s[k] / mx * 52, q = x + 16 + i * (g + 12), b = y + 110; caja(q, b - Math.max(h, 2), g, Math.max(h, 2), 4, s[k] ? ac : C.alza); if (s[k]) txt(q + g / 2, b - h - 6, miles(s[k]), 9.5, 1, C.fg, 'c'); txt(q + g / 2, y + 124, ['Días 1-7', '8-14', '15-21', '22 a fin'][i], 8.5, 0, C.tenue, 'c'); }); }); y += 154; }
     /* Fuerza */
-    if (r.sube.length) { const h = r.sube.length * 26 + 36; titulo('Dónde subiste de peso', h); caja(M, y, A, h, 12, C.card); const c = [M + 340, M + 420, W - M - 16]; ['Antes', 'Ahora', 'Cambio'].forEach((t, i) => txt(c[i], y + 21, t, 9.5, 0, C.tenue, 'r')); txt(M + 16, y + 21, 'Ejercicio (peso máximo)', 9.5, 0, C.tenue);
+    if (r.sube.length) { const h = r.sube.length * 26 + 36; titulo('Dónde levantas más', h); caja(M, y, A, h, 12, C.card); const c = [M + 340, M + 420, W - M - 16]; ['Antes', 'Ahora', 'Cambio'].forEach((t, i) => txt(c[i], y + 21, t, 9.5, 0, C.tenue, 'r')); txt(M + 16, y + 21, 'Ejercicio (peso máximo)', 9.5, 0, C.tenue);
       r.sube.forEach((e, i) => { const t = y + 45 + i * 26; txt(M + 16, t, corto(e[0], 265, 11.5, 0), 11.5, 0, C.fg); txt(c[0], t, dec(e[1]) + ' kg', 11, 0, C.gris, 'r'); txt(c[1], t, dec(e[2]) + ' kg', 11, 1, C.fg, 'r'); txt(c[2], t, '+' + dec(e[2] - e[1]) + ' kg', 11, 1, C.up, 'r'); }); y += h + 20; }
     /* Músculos */
     if (r.mus.length) { titulo('Músculos trabajados', 214); caja(M, y, A, 214, 12, C.card); const mx = Math.max(1, ...r.mus.map(x => x[1])), V = Object.fromEntries(r.mus.map(x => [x[0], x[1] / mx]));
@@ -64,9 +65,10 @@ const PDFMES = (() => {
       L.forEach(([t, S, p], i) => { const x = M + i * (w + 12); caja(x, y, w, h, 12, C.card); txt(x + 16, y + 24, t, 12.5, 1, C.fg); S.forEach((s, k) => txt(x + 16, y + 44 + k * 17, corto(s, w - 32 - (p != null ? 44 : 0), 11, 0), 11, 0, C.gris)); if (p != null) { txt(x + w - 16, y + 44, Math.floor(p) + ' %', 11.5, 1, ac, 'r'); barra(x + 16, y + 52, w - 32, p / 100, ac); } }); y += h + 20; }
     /* Sugerencias */
     if (r.sug.length) { const an = A - 74, alto = e => partir(e[1], an, 10.5, 0).length * 14.5 + 42; titulo('Sugerencias para tu próximo mes', alto(r.sug[0]));
-      r.sug.forEach((e, i) => { const h = alto(e); cabe(h); caja(M, y, A, h, 12, C.card); caja(M + 16, y + 14, 24, 24, 12, ac); txt(M + 28, y + 30, String(i + 1), 11.5, 1, C.bg, 'c'); txt(M + 54, y + 24, corto(e[0], an, 12.5, 1), 12.5, 1, C.fg); parrafo(M + 54, y + 33, e[1], an, 10.5, 0, C.gris, 14.5); y += h + 8; }); y += 12; }
+      r.sug.forEach((e, i) => { const h = alto(e); cabe(h); caja(M, y, A, h, 12, C.card); caja(M + 16, y + 14, 24, 24, 12, ac); txt(M + 28, y + 30, String(i + 1), 11.5, 1, C.bg, 'c'); txt(M + 54, y + 24, corto(e[0], an, 12.5, 1), 12.5, 1, C.fg); parrafo(M + 54, y + 33, e[1], an, 10.5, 0, C.gris, 14.5); y += h + 8; }); y += 4; }
     /* Cierre */
-    { const L = partir(r.cierre, A - 40, 14, 1), h = L.length * 19 + 46; cabe(h); caja(M, y, A, h, 12, ac); L.forEach((l, i) => txt(M + 20, y + 28 + i * 19, l, 14, 1, C.bg)); txt(M + 20, y + h - 16, 'Gene, tu entrenadora', 11, 0, C.bg); y += h; }
+    // Si no cabe, se omite: no vale una hoja casi vacía
+    { const L = partir(r.cierre, A - 40, 13.5, 1), h = L.length * 18 + 36; if (y + h <= H - 44) { caja(M, y, A, h, 12, ac); L.forEach((l, i) => txt(M + 20, y + 23 + i * 18, l, 13.5, 1, C.bg)); txt(M + 20, y + h - 13, 'Gene, tu entrenadora', 10.5, 0, C.bg); } }
     P.forEach((p, i) => { o = p; txt(M, H - 30, 'Hecho con los entrenos y medidas registrados en Genefit. No sustituye una valoración médica.', 8.5, 0, C.tenue); txt(W - M, H - 30, (i + 1) + ' de ' + P.length, 8.5, 0, C.tenue, 'r'); });
 
     /* Armado del archivo */
