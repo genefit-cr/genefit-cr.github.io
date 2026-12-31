@@ -401,6 +401,11 @@ details>summary::after{content:"";flex:none;width:9px;height:9px;margin-right:3p
 .lect.small,#calor-l{color:var(--muted);font-weight:500}.pSeg.min{background:var(--raise)}.pSeg.min button{min-height:40px}
 .busca{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868D98' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.500'/%3E%3Cpath d='m16 16 4.500 4.500'/%3E%3C/svg%3E")!important;background-repeat:no-repeat;background-position:14px 50%;background-size:20px;padding-left:44px}
 .planes{flex-direction:column}.planes .chip{display:flex;justify-content:space-between;align-items:center;gap:12px;border-radius:13px;min-height:54px;font-size:16px}.planes .chip[aria-pressed="true"]{color:var(--fg)}.planes .chip span{font-weight:600;white-space:nowrap}
+/* Horas, agenda y recordatorio */
+.hrs{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:8px 14px;align-items:center}.hrs label{font-weight:600;font-size:16px}.hrs .rt{grid-column:1/-1;margin-bottom:8px}.hrs .tiny{color:var(--warn)}
+.agd .dd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.agd .dd button{border:0;background:none;color:var(--muted);border-radius:12px;min-height:54px;font-weight:600;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}.agd .dd small{font-size:13px;font-weight:500;color:var(--dim)}.agd .dd .hoy{color:var(--fg)}.agd .dd [aria-pressed=true]{background:var(--soft);color:var(--accent)}.agd .dd [aria-pressed=true] small{color:inherit}
+.agd .hh{width:88px;flex:none;font-size:18px}.agd .hh small{display:inline;font-size:13px;font-weight:500;color:var(--muted)}
+.camp{flex:none;width:44px;height:44px;border-radius:13px;background:var(--soft);color:var(--accent);display:grid;place-items:center}.camp svg{width:23px;height:23px}
 /* Medallas */
 .moneda{display:block;width:100%;max-width:92px;height:auto;margin:0 auto}.moneda text{font-family:var(--body);font-variant-numeric:tabular-nums}
 .medG{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 8px}.medG button{border:0;background:none;color:var(--fg);padding:0;display:flex;flex-direction:column;gap:8px;text-align:center;transition:transform .14s var(--sale)}.medG button:active{transform:scale(.96)}.medG b{font-size:14px;line-height:1.3;text-wrap:balance}.medG button:has(.no) b{color:var(--muted);font-weight:500}
@@ -522,6 +527,7 @@ function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTim
 const kg=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const avatar=(nom,cls='avatar')=>`<span class="${cls}" aria-hidden="true">${esc((nom||'?').slice(0,1).toUpperCase())}</span>`;
 const IC={
+  camp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20.500h4"/></svg>',
   hoy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
   pesa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg>',
   prog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
@@ -751,7 +757,7 @@ function render(){
   pintarNav(nav);
   if(S.tab==='ejercicios'&&!S.vista&&$('#libres'))listaLib('libres');
   if(S.vista==='chat'){const m=$('#msgs');if(m)m.scrollIntoView({block:'end'})}
-  scrollTo(0,S.vista==='chat'?document.body.scrollHeight:y);tick();
+  scrollTo(0,S.vista==='chat'?document.body.scrollHeight:y);tick();sincRecordatorios();
 }
 function pintarNav(show){$('#nav').hidden=!show;if(!show)return;
   const t=S.modo==='coach'?[['clientes','Clientes',IC.gente],['pagos','Sesiones',IC.pago],['rutinas','Rutinas',IC.lista],['ejercicios','Ejercicios',IC.pesa],['mensajes','Mensajes',IC.chat]]:[['hoy','Hoy',IC.hoy],['ejercicios','Ejercicios',IC.pesa],['progreso','Progreso',IC.prog],['coach','Coach',IC.chat]];
@@ -768,16 +774,17 @@ function vSinConfig(){return `<div class="stack" style="padding-top:40px"><h1>Fa
 async function salir(){if(S.ses&&!confirmSalir){confirmSalir=true;return toast('Tienes un entreno en curso. Si sales se descarta. Vuelve a tocar «Salir de mi cuenta» para salir igual.')}confirmSalir=false;
   S.saliendo=true;$('#view').innerHTML='<div class="cargando">Cerrando sesión…</div>';$('#nav').hidden=true;
   cortar('comun');cortar('modo');cortar('det');cortar('chat');cortar('retos');cortar('ranking');
+  await soltarAvisos();
   try{await S.auth.signOut()}catch(e){}
   try{await S.db.terminate();await S.db.clearPersistence()}catch(e){console.warn(e)}
-  ['hierro2-sesion','gf-visto','gf-modo','gf-soycliente','gf-tema','gf-huella'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+  ['hierro2-sesion','gf-visto','gf-modo','gf-soycliente','gf-tema','gf-huella','gf-rec','gf-rec-no'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
   try{Object.keys(localStorage).filter(k=>k.startsWith('gf-pagos-')).forEach(k=>localStorage.removeItem(k))}catch(e){} // copia de nombres y montos
   try{sessionStorage.removeItem('gf-desbloq')}catch(e){}
   borrarBorrador();location.reload()}
 let confirmSalir=false;
 function abrirCuenta(){const nom=S.perfil?.alias||S.meName||'Tu cuenta',cl=S.modo==='cliente'&&S.perfil?.ficha&&!S.acceso?.bloqueado;
   abrirHoja(`<div class="row between"><div class="row">${avatar(nom)}<div><h2>${esc(nom)}</h2><span class="small">${esc(S.auth?.currentUser?.email||'')}</span></div></div><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
-   <div class="body" style="margin-top:20px">${cl?`<button class="btn ghost block" onclick="cerrarHoja();editarFicha()">Actualizar mi ficha</button>`:''}<button class="btn ghost block" onclick="verPolitica()">Tu privacidad</button><button class="btn danger block" onclick="if(S.ses&&!confirmSalir)salir();else{cerrarHoja();salir()}">Salir de mi cuenta</button></div>`)}
+   <div class="body" style="margin-top:20px">${cl?`${filaRecordatorio()}<button class="btn ghost block" onclick="cerrarHoja();editarFicha()">Actualizar mi ficha</button>`:''}<button class="btn ghost block" onclick="verPolitica()">Tu privacidad</button><button class="btn danger block" onclick="if(S.ses&&!confirmSalir)salir();else{cerrarHoja();salir()}">Salir de mi cuenta</button></div>`)}
 /* WhatsApp de Génesis (Costa Rica +506) */
 const WHATSAPP='50660252568';
 const enlaceWA=t=>`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(t)}`;
@@ -959,6 +966,7 @@ function verPolitica(){abrirHoja(`<div class="row between"><h2>Tu privacidad</h2
   <p>Genefit es la app de entrenamiento de ${ENTRENA.corto}, tu coach. Ella es la responsable de tus datos.</p>
   <p><b>Qué se guarda:</b> tu cuenta (correo, nombre, sexo), tu ficha (edad, experiencia, salud, lesiones y tu meta), tus entrenos y récords, medidas y fotos si las registras, sesiones y comprobantes de pago, el chat con tu coach y la calificación que le des.</p>
   <p><b>Para qué:</b> solo para entrenarte y llevar tu cuenta. No se venden ni se comparten con otras empresas, ni se usan para publicidad.</p>
+  <p><b>Recordatorios:</b> si entrenas por sesiones, te avisamos a tu correo antes de cada entreno mientras tengas sesiones vigentes. Si das permiso, también en tu teléfono.</p>
   <p><b>Quién los ve:</b> tú y ${ENTRENA.corto}. Otros clientes no ven nada tuyo, salvo tu nombre y tu marca si te unes a un reto. La calificación que le des a tu coach solo cuenta para el promedio, que sí ven todos. Tus medidas y fotos privadas las ves solo tú.</p>
   <p><b>Dónde:</b> en Firebase, el servicio de bases de datos de Google, en servidores de Estados Unidos, con conexión cifrada y reglas que deciden quién ve cada dato.</p>
   <p><b>Tus derechos (Ley 8968):</b> puedes pedir ver, corregir o borrar tus datos, o retirar tu autorización, escribiéndole a ${ENTRENA.corto}. No tiene costo. Si sientes que no se respetaron, puedes acudir a la PRODHAB.</p>
@@ -1057,8 +1065,9 @@ function vHoy(){const H=S.hist,nom=(S.perfil?.alias||S.meName||'').split(' ')[0]
   h+=tarjetaSexo()+tarjetaHuella()+bannerInstalar();
   if(S.ses){const all=S.ses.ejercicios.flatMap(e=>e.sets),ok=all.filter(x=>x.ok).length;h+=`<section class="card" style="border-color:var(--accent)"><span class="small">En curso, empezaste ${hace(S.ses.inicio)}</span><h2>${esc(S.ses.rutina)}</h2><div class="prog" style="height:8px"><i style="width:${all.length?ok/all.length*100:0}%"></i></div><span class="small">${ok} de ${all.length} series</span><button class="btn primary go" onclick="abrirSesion()">${IC.play} Continuar</button></section>`}
   const r=rutinaDeHoy(),exs=r?.ejercicios||[];
+  h+=tarjetaRecordatorio();
   if(r&&!S.ses){const series=exs.reduce((a,e)=>a+(+e.series||0),0),min=Math.round(exs.reduce((a,e)=>a+(+e.series||0)*((+e.desc||90)+40),0)/60),ult=H.find(x=>x.rutina===r.nombre),mu=[...new Set(exs.map(e=>musDe(e.nombre)[0]).filter(Boolean))].slice(0,3),n=exs.filter(e=>conCuidado(e.nombre)).length;
-    h+=`<section class="pHero"><div class="pEst"><p>${!r.e.ok?'Próxima: '+r.e.cu.replace('el ',''):r.e.extra?'Día extra':r.e.recupera?'Día por reponer':r.e.libre&&(asigHoy().length||(r.dias?.length&&!r.dias.includes(hoyDow())))?'Tu siguiente rutina':'Rutina de hoy'}</p><h2 ${r.nombre.length>22?'style="font-size:25px"':''}>${esc(r.nombre)}</h2>${exs[0]?fig(exs[0].nombre):''}<div class="mu">${esc(CAP(mu.join(', ')))}</div></div>
+    h+=`<section class="pHero"><div class="pEst"><p>${!r.e.ok?'Próxima: '+r.e.cu.replace('el ',''):r.e.extra?'Día extra':r.e.recupera?'Día por reponer':r.e.libre&&(asigHoy().length||(r.dias?.length&&!r.dias.includes(hoyDow())))?'Tu siguiente rutina':'Rutina de hoy'}${!r.e.extra&&!r.e.recupera&&!r.e.hecha&&r.e.ok&&horaHoy()?', '+horaTxt(horaHoy()):''}</p><h2 ${r.nombre.length>22?'style="font-size:25px"':''}>${esc(r.nombre)}</h2>${exs[0]?fig(exs[0].nombre):''}<div class="mu">${esc(CAP(mu.join(', ')))}</div></div>
      <div class="pie"><div class="pD num"><span><b>${min}<i>min</i></b>aproximado</span><span><b>${exs.length}</b>ejercicios</span><span><b>${series}</b>series</span></div>
      ${r.e.ok?`<button class="btn primary go block" onclick="iniciar('asig',${J(r.id)})">${IC.play} Empezar</button>`:`<div class="notice" style="color:var(--fg);text-align:center">${r.e.hecha?'Ya hiciste la de hoy. ':''}Se abre ${r.e.cu}</div>`}${ult?`<span class="small">La última vez, ${hace(ult.fecha)}: <b style="color:var(--fg)">${kg(ult.volumen)} kg en ${ult.min} min</b></span>`:''}${n?`<span class="small" style="color:var(--warn)">${n} ejercicio${n>1?'s cargan':' carga'} zonas que debes cuidar. Al empezar te damos alternativas.</span>`:''}</div></section>`;
     if(r.nota)h+=`<section class="card pNota"><img src="${ENTRENA.foto}" alt=""><div><span class="small">${ENTRENA.corto} te dice</span><p>${esc(r.nota)}</p></div></section>`}
@@ -1870,6 +1879,42 @@ function avisarIngreso(){if(S.esOwner||S.modo!=='cliente'||!S.perfil||!S.me)retu
   if(Date.now()-(S.perfil.alta||0)>10*60000)avisarCoach('ingreso')}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')avisarIngreso()});
 
+/* ================= Recordatorio de entreno ================= */
+/* La app le cuenta al programa de avisos (avisos-correo/Recordatorios.gs) que cambió el horario de alguien; él manda el aviso a su hora,
+   con Genefit cerrada: siempre por correo y, si la persona dio permiso, también a su teléfono. El cliente no lo puede apagar (así lo pidió Hacziel).
+   LLAVE_AVISOS es la llave pública que da prepararLlave() en ese programa. Vacía = solo correo. */
+const LLAVE_AVISOS='BLOKyPkREDzJcq7_iyPbt39imcYtYfFOwziWx9o1ptwlT1KsIsPPa58LDq_xYKSgbGIjcNLYCQ1jitqYu0G59k4';
+const horaHoy=()=>S.esOwner||planLibre(S.acceso)&&!sesDe(S.perfil,S.acceso).pagas?'':horaDe(S.acceso,hoyDow());
+const conHoras=a=>!!a?.dias?.some(d=>horaDe(a,d));
+const hastaRec=(c,a)=>a?.eliminado||a?.bloqueado||!(sesDe(c,a).pagas>0)?0:Math.max(...Object.values(a.sesAprob||{}).filter(v=>+v?.c>0).map(v=>v.v||4e12),a.sesCompradas?4e12:0);
+const firmaRec=(c,a)=>JSON.stringify([c?.alias,(a?.dias||[]).map(d=>d+horaDe(a,d)),hastaRec(c,a)]);
+const puedePush=()=>!!LLAVE_AVISOS&&'PushManager' in window&&'Notification' in window&&'serviceWorker' in navigator;
+let recT=null;function sincRecordatorios(){clearTimeout(recT);if(AVISOS_URL&&S.me&&S.listo)recT=setTimeout(mandarHorarios,4000)}
+async function mandarHorario(x){const sesion=await S.auth.currentUser.getIdToken();await fetch(AVISOS_URL,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({tipo:'horario',sesion,...x})})}
+let recYa=false;async function mandarHorarios(){if(recYa||S.saliendo||navigator.onLine===false||!S.auth?.currentUser)return;recYa=true;
+  try{if(S.modo==='coach'&&S.esOwner){const k='gf-rec-c',V=ls.get(k,{});
+      for(const a of S.accesos||[]){const c=S.clientes.find(x=>x.id===a.id)||{id:a.id};if(a.id===S.me||!conHoras(a)&&!V[a.id])continue;const f=firmaRec(c,a);if(V[a.id]!==f){await mandarHorario({cid:a.id,hasta:hastaRec(c,a)});V[a.id]=f;ls.set(k,V)}}}
+    else if(S.modo==='cliente'&&!S.esOwner&&S.perfil&&S.acceso!==undefined){const a=S.acceso||{},ant=ls.get('gf-rec',null);const n=(S.perfil.alias||'').trim().split(/\s+/)[0]||'atleta';
+      try{await(await caches.open('gf-datos')).put('./recordatorio.json',new Response(JSON.stringify({n,horas:Object.fromEntries(a.dias?.map(d=>[d,horaDe(a,d)])||[])})))}catch(e){}
+      const sub=!conHoras(a)?null:await suscribir(),f=firmaRec(S.perfil,a)+(sub||'');
+      // Una vez por semana se repite, por si algún envío se perdió.
+      if(ant?.f!==f||Date.now()-ant.t>7*DIA){await mandarHorario({hasta:hastaRec(S.perfil,a),...(sub?{sub}:{}),...(ant?.sub&&ant.sub!==sub?{quita:ant.sub}:{})});ls.set('gf-rec',{f,t:Date.now(),sub})}}
+  }catch(e){console.warn('horario',e)}finally{recYa=false}}
+/* Con el permiso dado, este teléfono queda anotado para recibir avisos. */
+async function suscribir(){if(!puedePush()||Notification.permission!=='granted')return null;
+  try{const r=await navigator.serviceWorker.getRegistration();if(!r)return null;const k=Uint8Array.from(atob(LLAVE_AVISOS.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
+    let s=await r.pushManager.getSubscription();if(s&&s.options?.applicationServerKey&&String(new Uint8Array(s.options.applicationServerKey))!==String(k)){await s.unsubscribe();s=null}
+    return (s||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k})).endpoint}catch(e){console.warn('push',e);return null}}
+async function activarRecordatorio(){try{const p=await Notification.requestPermission();if(p==='granted'){toast('Listo: te avisamos en este teléfono');await mandarHorarios()}else toast('Sin permiso, te avisamos por correo')}catch(e){}render()}
+// Al salir, este teléfono deja de recibir los avisos de la cuenta. El correo le sigue llegando.
+async function soltarAvisos(){clearTimeout(recT);try{await caches.delete('gf-datos')}catch(e){}
+  try{const s=await(await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();if(s)await Promise.race([s.unsubscribe(),new Promise(r=>setTimeout(r,1500))])}catch(e){}}
+function tarjetaRecordatorio(){if(S.esOwner||!conHoras(S.acceso)||!hastaRec(S.perfil,S.acceso)||ls.get('gf-rec-no',false)||!LLAVE_AVISOS)return'';
+  const instalar=esIOS&&!instalada();if(!instalar&&(!puedePush()||Notification.permission!=='default'))return'';
+  return `<section class="card"><div class="row" style="align-items:flex-start"><span class="camp">${IC.camp}</span><div class="grow"><b style="font-size:17px">Recordatorio en este teléfono</b><div class="small">${instalar?'Para recibir el aviso en tu iPhone, agrega Genefit a tu pantalla de inicio: toca <b>Compartir</b> y luego <b>«Agregar a pantalla de inicio»</b>. El correo te llega siempre.':'Te avisamos por correo antes de cada sesión. También te puede llegar como aviso a este teléfono, aunque tengas Genefit cerrada.'}</div></div><button class="iconbtn" onclick="ls.set('gf-rec-no',true);render()" aria-label="No mostrar más">${IC.x}</button></div>${instalar?'':`<button class="btn primary block" onclick="activarRecordatorio()">Recibirlo también aquí</button>`}</section>`}
+function filaRecordatorio(){if(!conHoras(S.acceso))return'';const tel=puedePush()&&Notification.permission==='granted';
+  return `<div class="row between" style="padding:4px 2px 8px"><div class="grow"><b>Recordatorios de entreno</b><div class="small">${tel?'Te llegan por correo y a este teléfono':'Te llegan por correo'} antes de cada sesión</div></div></div>${!tel&&puedePush()&&Notification.permission==='default'?`<button class="btn ghost block" onclick="activarRecordatorio()">Recibirlos también en este teléfono</button>`:''}`}
+
 /* ================= Entrar con huella o cara (WebAuthn) ================= */
 /* La huella nunca sale del teléfono: el sistema solo confirma que es la misma persona.
    Sirve para abrir Genefit sin escribir la clave; la cuenta sigue siendo de correo y clave. */
@@ -1965,9 +2010,23 @@ function tarjetaSesiones(){if(S.esOwner||!S.perfil)return'';const s=sesDe(S.perf
    <button class="btn block ${s.rest>0?'ghost':'primary'}" onclick="abrirCompra()" ${s.pend?'disabled':''}>${s.pend?'Compra en espera':'Comprar sesiones'}</button>
    ${s.log.length?`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0;color:var(--accent)">Ver mis sesiones (${s.us})</summary>${listaSesiones(s)}<span class="small">¿Ves un error? Escríbele a ${nom} por el chat para que la anule.</span></details>`:''}
    ${s.paq.length?`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0;color:var(--accent)">Mis compras (${s.paq.length})</summary>${listaCompras(s)}</details>`:''}</section>`}
+/* Horas de entreno: acceso/{uid}.horas = {día: 'HH:MM'}; las pone Génesis junto a los días. '' = sin hora. */
+const horaDe=(a,d)=>a?.dias?.includes(d)&&/^\d\d:\d\d$/.test(a.horas?.[d]||'')?a.horas[d]:'';
+const horaTxt=h=>{const H=+h.slice(0,2);return `${H%12||12}:${h.slice(3)} ${H<12?'a. m.':'p. m.'}`};
+const aLas=h=>`${(+h.slice(0,2)%12||12)===1?'a la':'a las'} ${horaTxt(h)}`;
+const HORAS=Array.from({length:36},(_,i)=>`${String(4+(i>>1)).padStart(2,'0')}:${i%2?'30':'00'}`);
+const horasGuardar=(dias,H)=>Object.fromEntries([0,1,2,3,4,5,6].map(d=>[d,dias.includes(d)?H[d]||'':'']));
+const horasPrevias=cid=>{const a=accesoDe(cid);return Object.fromEntries((a?.dias||[]).map(d=>[d,horaDe(a,d)]).filter(x=>x[1]))};
+// Al elegir la primera hora se pone la misma en los demás días, que es lo más común; después cada una se cambia aparte.
+const conHora=(H,dias,d,v)=>v&&!dias.some(x=>H[x])?Object.fromEntries(dias.map(x=>[x,v])):{...H,[d]:v};
+const selHora=(d,H,fn,cid)=>{const v=H[d]||'',o=v&&S.clientes.filter(c=>c.id!==cid&&c.id!==S.me&&sesCli(c).pagas>0&&horaDe(accesoDe(c.id),d)===v).map(nombreCliente);
+  return `<select class="input" id="hr-${d}" aria-label="Hora del ${NOMDIA[d]}" onchange="${fn}(${d},this.value)"><option value="">Sin hora</option>${[...new Set([...HORAS,...(v?[v]:[])])].sort().map(h=>`<option value="${h}" ${h===v?'selected':''}>${horaTxt(h)}</option>`).join('')}</select>${o?.length?`<span class="tiny" style="grid-column:1/-1">A esa hora también entrena ${esc(listaY(o))}.</span>`:''}`};
+const NOTA_HORA='Con hora, le llega un recordatorio ese mismo día, 2 horas antes. Si entrena antes de las 9 a. m., le llega la noche anterior.';
+// «lunes y jueves a las 6:00 p. m., sábado a las 8:00 a. m.»
+const diasConHora=(dias,H)=>{const G=new Map();dias.forEach(d=>G.set(H?.[d]||'',[...G.get(H?.[d]||'')||[],d]));const L=[...G].map(([h,D])=>listaY(D.map(d=>NOMDIA[d]))+(h?' '+aLas(h):''));return L.length>2?L.slice(0,-1).join('; ')+'; y '+L.at(-1):L.join(L.some(x=>x.includes(' y '))?'; ':' y ')};
 // Días de entreno de un cliente con sesiones: los que programó Génesis o, si no, los de sus rutinas.
 const listaY=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' y '+L.at(-1);
-const diasTxt=a=>a?.dias?.length&&!planLibre(a)?listaY(a.dias.map(d=>NOMDIA[d])):'';
+const diasTxt=a=>a?.dias?.length&&!planLibre(a)?diasConHora(a.dias,a.horas):'';
 const diasPrevios=cid=>accesoDe(cid)?.dias||[...new Set((S.asigDe?.[cid]||[]).flatMap(a=>a.dias||[]))].sort();
 const chipsDias=(on,fn)=>`<div class="chips" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">${LETRAS.map((l,i)=>`<button type="button" class="chip" aria-pressed="${on.includes(i)}" aria-label="${NOMDIA[i]}" onclick="${fn}(${i})" style="min-width:0;padding:0">${l}</button>`).join('')}</div>`;
 const conDia=(L,i)=>(L.includes(i)?L.filter(x=>x!==i):[...L,i]).sort();
@@ -2012,17 +2071,18 @@ async function cancelarCompra(id,b){if(!b.dataset.ok){b.dataset.ok=1;b.textConte
   if(!await escribir(()=>w.commit(),'Compra cancelada'))b.disabled=false}
 /* Coach: confirma o rechaza el pago; el uso solo lo ve */
 /* Lo que Génesis elige al confirmar sesiones: cuántas, si cubren un mes o una quincena y los días de entreno. Propone lo del paquete anterior. */
-function confDe(c,p){if(S.conf?.id!==p.id){const u=Object.values(accesoDe(c.id)?.sesAprob||{}).filter(v=>v?.c&&!v.cortesia).sort((a,b)=>b.t-a.t)[0];S.conf={id:p.id,n:p.c,per:u?.per||'mes',dias:diasPrevios(c.id)}}return S.conf}
+function confDe(c,p){if(S.conf?.id!==p.id){const u=Object.values(accesoDe(c.id)?.sesAprob||{}).filter(v=>v?.c&&!v.cortesia).sort((a,b)=>b.t-a.t)[0];S.conf={id:p.id,n:p.c,per:u?.per||'mes',dias:diasPrevios(c.id),horas:horasPrevias(c.id)}}return S.conf}
 const hastaConf=per=>per==='quin'?finQuincena(Date.now()):unMesDespues(Date.now());
+const cfHora=(d,v)=>{S.conf.horas=conHora(S.conf.horas,S.conf.dias,d,v);S.conf.toc=1;render()};
 const cfDia=i=>{S.conf.dias=conDia(S.conf.dias,i);S.conf.toc=1;render()};
-function cajaCompraPend(c){const s=sesCli(c),p=s.pend;if(!p)return'';const k=p.pl?null:confDe(c,p);if(k&&!k.toc)k.dias=diasPrevios(c.id);
+function cajaCompraPend(c){const s=sesCli(c),p=s.pend;if(!p)return'';const k=p.pl?null:confDe(c,p);if(k&&!k.toc){k.dias=diasPrevios(c.id);k.horas=horasPrevias(c.id)}
   return `<section class="card line" style="border-color:var(--gold);background:var(--gold-bg)"><div class="row between"><b>Compra por confirmar</b><span class="small">${fechaHora(p.t)}</span></div>
    <span class="big" style="font-size:26px">${p.pl?`Plan ${planTxt(p.pl)} · ${colones(PLANES[p.pl]?.p)}`:`${p.c} sesiones · ${colones(p.c*PRECIO_SESION)}`}</span>
    <span class="small" style="color:var(--fg)">${esc(METODOS[p.m]||p.m)}${p.ref?' · ref. '+esc(p.ref):''}</span>
    ${p.comp?`<button class="btn ghost block" onclick="verComprobante(${J(c.id)},${J(p.comp)})">Ver comprobante</button>`:''}
    ${p.pl?`<span class="small" style="color:var(--fg)">Al aceptar, tiene acceso 1 mes: entrena las veces que quiera.</span>`:`<div class="field"><label class="lbl" for="ac-${esc(c.id)}">Sesiones que vas a confirmar</label><input class="input num" id="ac-${esc(c.id)}" type="number" inputmode="numeric" min="1" max="${SES_AJ_MAX}" value="${esc(k.n)}" oninput="S.conf.n=this.value"><span class="tiny">Si te pagó menos, cambia el número antes de aceptar.</span></div>
     <div class="stack s8"><span class="lbl">¿Qué cubre este pago?</span><div class="chips" role="radiogroup">${[['mes','Un mes'],['quin','Una quincena']].map(([v,l])=>`<button class="chip" role="radio" aria-checked="${k.per===v}" aria-pressed="${k.per===v}" onclick="S.conf.per='${v}';render()">${l}</button>`).join('')}</div><span class="small" style="color:var(--fg)">Puede usarlas hasta el <b>${fechaLarga(hastaConf(k.per))}</b>.</span></div>
-    <div class="stack s8"><span class="lbl">¿Qué días entrena por semana?</span>${chipsDias(k.dias,'cfDia')}<span class="small">Su rutina se abre solo esos días. Si falta uno, lo repone antes del vencimiento.</span></div>`}
+    <div class="stack s8"><span class="lbl">¿Qué días entrena por semana?</span>${chipsDias(k.dias,'cfDia')}${k.dias.length?`<div class="hrs">${k.dias.map(d=>`<label for="hr-${d}">${CAP(NOMDIA[d])}</label>${selHora(d,k.horas,'cfHora',c.id)}`).join('')}</div>`:''}<span class="small">Su rutina se abre solo esos días. Si falta uno, lo repone antes del vencimiento. ${NOTA_HORA}</span></div>`}
    <div class="grid2"><button class="btn primary" onclick="aceptarCompra(${J(c.id)},${J(p.id)},this)">Aceptar pago</button><button class="btn danger" onclick="rechazarCompra(${J(c.id)},${J(p.id)},this)">Rechazar</button></div>
    <span class="small">Al aceptar, ${p.pl?'empieza el plan':'las sesiones empiezan a contar'} para ${esc(nombreCliente(c))}.</span></section>`}
 async function aceptarCompra(cid,id,b){const c=S.clientes.find(x=>x.id===cid),p=sesCli(c||{id:cid}).paq.find(x=>x.id===id);if(!p)return;const del=firebase.firestore.FieldValue.delete();
@@ -2031,8 +2091,8 @@ async function aceptarCompra(cid,id,b){const c=S.clientes.find(x=>x.id===cid),p=
   if(!(n>=1&&n<=SES_AJ_MAX))return toast(`Escribe un número de 1 a ${SES_AJ_MAX}`);
   if(!k.dias.length)return toast('Elige qué días entrena por semana');
   const v=hastaConf(k.per),dias=k.dias,otros=String(dias)!==String(accesoDe(cid)?.dias||'');
-  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAprob:{[id]:{c:n,t:Date.now(),f:Date.now(),v,per:k.per,m:n*PRECIO_SESION}},dias,...(otros?{diasT:Date.now()}:{}),alias:aliasDe(cid)},{merge:true});
-    await avisarCliente(cid,`Confirmé tu pago de ${nSes(n)}${n!==p.c?` (habías pedido ${p.c})`:''}. Tienes hasta el ${fechaLarga(v)} para usar${n===1?'la':'las'}. Tus días de entreno: ${listaY(dias.map(d=>NOMDIA[d]))}.`);
+  await escribir(async()=>{await S.db.doc('acceso/'+cid).set({sesAprob:{[id]:{c:n,t:Date.now(),f:Date.now(),v,per:k.per,m:n*PRECIO_SESION}},dias,horas:horasGuardar(dias,k.horas),...(otros?{diasT:Date.now()}:{}),alias:aliasDe(cid)},{merge:true});
+    await avisarCliente(cid,`Confirmé tu pago de ${nSes(n)}${n!==p.c?` (habías pedido ${p.c})`:''}. Tienes hasta el ${fechaLarga(v)} para usar${n===1?'la':'las'}. Tus días de entreno: ${diasConHora(dias,k.horas)}.`);
     if(p.comp){await S.db.doc(`clientes/${cid}/comprobantes/${p.comp}`).update({estado:'aprobado',revisado:Date.now()}).catch(()=>{});if(c?.compPend?.id===p.comp)await S.db.doc('clientes/'+cid).update({compPend:del})}},
     `Pago confirmado: ${n} sesi${n===1?'ón activa':'ones activas'}`)}
 async function rechazarCompra(cid,id,b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para rechazar';return}
@@ -2132,26 +2192,27 @@ async function registrarPlan(cid,k,b){if(topePlan(accesoDe(cid)))return avisoTop
     await avisarCliente(cid,`Registré tu pago del plan ${planTxt(k)}. Está activo hasta el ${fechaLarga(hasta)}.`)},`Plan activo hasta el ${fechaLarga(hasta)}`)}
 async function autorizar(cid,on){await escribir(()=>S.db.doc('acceso/'+cid).set({autorizado:on,alias:aliasDe(cid)},{merge:true}),on?'Autorizado: ya puede entrenar':'Autorización quitada')}
 /* Días de entreno por semana y qué rutina toca cada día */
-function abrirPrograma(cid){const R=S.asigDe?.[cid]||[],D=diasPrevios(cid);S.prog={cid,dias:[...D],rut:Object.fromEntries(D.map(d=>[d,R.find(a=>a.dias?.includes(d))?.id||'']))};pintarPrograma()}
+function abrirPrograma(cid){const R=S.asigDe?.[cid]||[],D=diasPrevios(cid);S.prog={cid,dias:[...D],horas:horasPrevias(cid),rut:Object.fromEntries(D.map(d=>[d,R.find(a=>a.dias?.includes(d))?.id||'']))};pintarPrograma()}
+const pgHora=(d,v)=>{S.prog.horas=conHora(S.prog.horas,S.prog.dias,d,v);pintarPrograma()};
 const pgDia=i=>{S.prog.dias=conDia(S.prog.dias,i);pintarPrograma()};
 function pintarPrograma(){const g=S.prog,R=S.asigDe?.[g.cid]||[],n=nombreCliente(S.clientes.find(c=>c.id===g.cid)||{});
-  abrirHoja(`<div class="row between"><h2>Días de ${esc(n)}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
+  abrirHoja(`<div class="row between"><h2>Días y horas de ${esc(n)}</h2><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
    <div class="body"><span class="lbl">¿Qué días entrena por semana?</span>${chipsDias(g.dias,'pgDia')}
-   ${R.length?g.dias.map(d=>`<div class="field"><label class="lbl" for="pg-${d}">${CAP(NOMDIA[d])}</label><select class="input" id="pg-${d}" onchange="S.prog.rut[${d}]=this.value"><option value="">La que siga, por turnos</option>${R.map(a=>`<option value="${esc(a.id)}" ${g.rut[d]===a.id?'selected':''}>${esc(a.nombre)}</option>`).join('')}</select></div>`).join(''):'<div class="notice" style="color:var(--fg)">Todavía no tiene rutina. Asígnale una para que la vea esos días.</div>'}
-   <span class="small">Su rutina se abre solo esos días, una por día. Si falta uno, lo repone antes de que venza su paquete.</span>
-   <button class="btn primary go" id="pg-ok" onclick="guardarPrograma()">Guardar días</button></div>`)}
+   ${g.dias.length?`<div class="hrs">${g.dias.map(d=>`<label for="hr-${d}">${CAP(NOMDIA[d])}</label>${selHora(d,g.horas,'pgHora',g.cid)}${R.length?`<select class="input rt" id="pg-${d}" aria-label="Rutina del ${NOMDIA[d]}" onchange="S.prog.rut[${d}]=this.value"><option value="">La rutina que siga, por turnos</option>${R.map(a=>`<option value="${esc(a.id)}" ${g.rut[d]===a.id?'selected':''}>${esc(a.nombre)}</option>`).join('')}</select>`:''}`).join('')}</div>`:''}${R.length?'':'<div class="notice" style="color:var(--fg)">Todavía no tiene rutina. Asígnale una para que la vea esos días.</div>'}
+   <span class="small">Su rutina se abre solo esos días, una por día. Si falta uno, lo repone antes de que venza su paquete. ${NOTA_HORA}</span>
+   <button class="btn primary go" id="pg-ok" onclick="guardarPrograma()">Guardar</button></div>`)}
 async function guardarPrograma(){const g=S.prog,cid=g.cid,R=S.asigDe?.[cid]||[];if(!g.dias.length)return toast('Elige al menos un día');$('#pg-ok').disabled=true;
   const nuevos=R.map(a=>({...a,dias:g.dias.filter(d=>g.rut[d]===a.id)}));
-  const ok=await escribir(async()=>{const w=S.db.batch();w.set(S.db.doc('acceso/'+cid),{dias:g.dias,...(String(g.dias)!==String(accesoDe(cid)?.dias||'')?{diasT:Date.now()}:{}),alias:aliasDe(cid)},{merge:true});
+  const ok=await escribir(async()=>{const w=S.db.batch();w.set(S.db.doc('acceso/'+cid),{dias:g.dias,horas:horasGuardar(g.dias,g.horas),...(String(g.dias)!==String(accesoDe(cid)?.dias||'')?{diasT:Date.now()}:{}),alias:aliasDe(cid)},{merge:true});
     nuevos.forEach((a,i)=>{if(String(a.dias)!==String(R[i].dias||''))w.update(S.db.doc(`clientes/${cid}/asignadas/${a.id}`),{dias:a.dias})});await w.commit();
-    await avisarCliente(cid,`Tus días de entreno: ${listaY(g.dias.map(d=>NOMDIA[d]))}.`)},'Días guardados. Le avisamos por el chat.');
+    await avisarCliente(cid,`Tus días de entreno: ${diasConHora(g.dias,g.horas)}.`)},'Días guardados. Le avisamos por el chat.');
   if(ok){S.asigDe[cid]=nuevos;cerrarHoja();render()}else $('#pg-ok').disabled=false}
 function cardSesionesCoach(c,n){const s=sesCli(c),p=estadoSes(c),a=accesoDe(c.id);
   return `<section class="card"><div class="row between"><b>Sesiones</b><span class="pill ${p.cls}">${p.t}</span></div>
    ${s.comp?`<div class="row" style="align-items:baseline;gap:8px"><span class="big num" style="font-size:44px;${s.rest<0?'color:var(--danger)':''}">${s.rest<0?'−'+(-s.rest):s.rest}</span><span class="small">${s.rest<0?'usadas sin pagar':'de '+s.tot+' restantes'} · ${s.us} usada${s.us===1?'':'s'}</span></div>
      <div class="prog"><i style="width:${Math.min(100,Math.max(0,s.tot-s.rest)/s.tot*100)}%"></i></div>${s.vence?`<span class="small">${venceTxt(s)}</span>`:''}${s.perdidas?`<span class="small">${perdidasTxt(s)}</span>`:''}${s.ult?`<span class="small">Última: <b style="color:var(--fg)">${fechaHora(s.ult.t)}</b></span>`:''}`
     :`<span class="small">${esc(n)} todavía no tiene sesiones confirmadas.</span>`}
-   ${s.pagas?`<div class="list-row"><div class="grow"><b>Días de entreno</b><div class="small" style="${diasPrevios(c.id).length?'':'color:var(--warn)'}">${diasPrevios(c.id).length?CAP(listaY(diasPrevios(c.id).map(d=>NOMDIA[d]))):'Sin programar: entrena cualquier día'}</div></div><button class="btn sm ghost" onclick="abrirPrograma(${J(c.id)})">${diasPrevios(c.id).length?'Cambiar días':'Programar días'}</button></div>`:''}
+   ${s.pagas?`<div class="list-row"><div class="grow"><b>Días y horas</b><div class="small" style="${diasPrevios(c.id).length?'':'color:var(--warn)'}">${diasPrevios(c.id).length?CAP(diasConHora(diasPrevios(c.id),horasPrevias(c.id))):'Sin programar: entrena cualquier día'}</div></div><button class="btn sm ghost" onclick="abrirPrograma(${J(c.id)})">${diasPrevios(c.id).length?'Cambiar':'Programar'}</button></div>`:''}
    ${s.comp?`${sinMarcar(c)?`<div class="notice" style="color:var(--fg)">Entrenó el ${fechaHora(c.ultimo)}${c.ultTitulo?' («'+esc(c.ultTitulo)+'»)':''} y ese día no tiene sesión marcada.</div>`:''}<button class="btn ${s.rest>0?'primary':'ghost'} go" onclick="abrirMarcar(${J(c.id)},${sinMarcar(c)})">Marcar sesión</button>`:''}
    ${s.log.length?`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0">Sesiones usadas (${s.us})</summary>${listaSesiones(s,c.id)}</details>`:''}
    ${s.paq.length?`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0">Compras (${s.paq.length})</summary>${listaCompras(s,c.id)}</details>`:''}
@@ -2277,10 +2338,15 @@ const invitar=()=>`<section class="card line" style="background:var(--ok-bg);bor
     <span class="small" style="color:var(--ok-fg)">Mándales el enlace de Genefit. Entran, tocan «Soy nuevo», crean su cuenta con correo y clave, y aparecen aquí.</span>
     <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn primary sm" onclick="compartirLink()">Compartir enlace</button><button class="btn ghost sm" onclick="copiarLink()">Copiar enlace</button></div></section>`;
 function razon(c){const e=c.id!==S.me?estadoSes(c):{},d=dolorDe(c);if(e.k==='pend')return[0,'Confirmar su pago'];if(conDolor(c))return[1,'Reporta dolor: '+zonasTxt(d.z)];if(e.k==='venc')return[2,e.t];if(!c.ultimo)return[4,'Todavía no entrena'];if(dias(c.ultimo)>=7)return[3,`Lleva ${dias(c.ultimo)} días sin entrenar`];if(estancado(c))return[5,'Sin avanzar en '+c.tend.estanc[0]];return[9,'']}
+/* Agenda: quién entrena cada día y a qué hora, según lo programado */
+function agendaCoach(){const A=S.clientes.filter(c=>c.id!==S.me&&!accesoDe(c.id)?.bloqueado&&accesoDe(c.id)?.dias?.length&&sesCli(c).pagas>0);if(!A.length)return'';
+  const h0=hoyDow(),d=S.agDia??h0,de=x=>A.filter(c=>accesoDe(c.id).dias.includes(x)),L=de(d).map(c=>({c,h:horaDe(accesoDe(c.id),d)})).sort((a,b)=>(a.h||'99').localeCompare(b.h||'99'));
+  return sec('Agenda',`<span>${d===h0?'Hoy':CAP(NOMDIA[d])}</span>`)+`<section class="card agd"><div class="dd" role="group" aria-label="Día">${LETRAS.map((l,i)=>`<button aria-pressed="${d===i}" aria-label="${NOMDIA[i]}: ${de(i).length}" onclick="S.agDia=${i};render()" class="${i===h0?'hoy':''}">${l}<small>${de(i).length||'·'}</small></button>`).join('')}</div>
+   ${L.length?`<div>${L.map(({c,h})=>{const n=nombreCliente(c),s=sesCli(c);return `<button class="pRow" onclick="abrirCliente(${J(c.id)})"><b class="hh num">${h?horaTxt(h).replace(' ','<small> ')+'</small>':'<small>Sin hora</small>'}</b><span class="grow"><b>${esc(n)}</b><small>${s.rest===1?'Le queda 1 sesión':`Le quedan ${s.rest} sesiones`}</small></span></button>`}).join('')}</div>`:`<span class="small">Nadie tiene entreno ${d===h0?'hoy':'el '+NOMDIA[d]}.</span>`}</section>`}
 function vClientes(){const C=S.clientes.filter(c=>c.id!==S.me);pedirNombres(S.clientes.map(c=>c.id));const sem=C.filter(c=>semanaDe(c)>0||(c.ultimo||0)>=lunes(Date.now())),At=C.filter(atencion).sort((a,b)=>razon(a)[0]-razon(b)[0]),cob=C.filter(c=>['pend','venc'].includes(estadoSes(c).k)),ent=C.reduce((a,c)=>a+semanaDe(c),0),prs=C.reduce((a,c)=>a+(c.tend?.prs30||0),0);
   const F={todos:[()=>true,'Todos',C.length],atencion:[atencion,'Atención',At.length],progresan:[progresa,'Progresan',C.filter(progresa).length]},f=F[S.filtro]||F.todos,lista=((S.filtro||'todos')==='todos'?S.clientes:C.filter(f[0])).slice().sort((a,b)=>(b.ultimo||0)-(a.ultimo||0));
   let h=`<div class="stack" style="padding-top:14px">${cab(esc(CAP(new Date().toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'short'}))),ENTRENA.corto)}
-   <div class="pK num"><button onclick="S.filtro='todos';render()"><b>${sem.length}<i> de ${C.length}</i></b>clientes entrenaron esta semana<u><i style="width:${C.length?sem.length/C.length*100:0}%"></i></u></button><button onclick="S.filtro='atencion';render()"><b style="color:${At.length?'var(--warn)':'var(--fg)'}">${At.length}</b>necesitan tu atención</button><button onclick="irA('pagos')"><b>${cob.length}</b>${cob.length===1?'pago por atender':'pagos por atender'}</button><button onclick="S.filtro='progresan';render()"><b>${prs}</b>récords de tus clientes en 30 días</button></div>${S.plantillas.length&&C.length?`<button class="btn primary block" onclick="elegirPlantilla()">${IC.mas} Asignar rutina</button>`:''}${tarjetaNuevos()}`;
+   <div class="pK num"><button onclick="S.filtro='todos';render()"><b>${sem.length}<i> de ${C.length}</i></b>clientes entrenaron esta semana<u><i style="width:${C.length?sem.length/C.length*100:0}%"></i></u></button><button onclick="S.filtro='atencion';render()"><b style="color:${At.length?'var(--warn)':'var(--fg)'}">${At.length}</b>necesitan tu atención</button><button onclick="irA('pagos')"><b>${cob.length}</b>${cob.length===1?'pago por atender':'pagos por atender'}</button><button onclick="S.filtro='progresan';render()"><b>${prs}</b>récords de tus clientes en 30 días</button></div>${S.plantillas.length&&C.length?`<button class="btn primary block" onclick="elegirPlantilla()">${IC.mas} Asignar rutina</button>`:''}${tarjetaNuevos()}${agendaCoach()}`;
   if(At.length)h+=sec('Para atender hoy',`<span>${At.length}</span>`)+`<section class="card" style="padding:4px 16px;gap:0">${At.slice(0,5).map(c=>{const n=nombreCliente(c);return `<button class="pRow" onclick="abrirCliente(${J(c.id)})">${avatar(n)}<span class="grow"><b>${esc(n)}</b><small><em>${esc(razon(c)[1])}</em></small></span><span style="width:20px;height:20px;transform:scaleX(-1);color:var(--muted)">${IC.back}</span></button>`}).join('')}</section>`;
   h+=cajaRutViejas()+filaResenasCoach();
   h+=(C.length?'':invitar())+sec('Mis clientes',`<button onclick="compartirLink()">+ Invitar</button>`)+`<div class="pSeg">${Object.entries(F).map(([k,[,l,n]])=>`<button aria-pressed="${(S.filtro||'todos')===k}" onclick="S.filtro='${k}';render()">${l} · ${n}</button>`).join('')}</div>`;
@@ -2521,7 +2587,7 @@ function pintarAsignar(){const a=S.asg,p=S.plantillas.find(x=>x.id===a.pid);if(!
    <div class="field"><label class="lbl" for="asgNota">Nota para el cliente (opcional)</label><textarea class="input" id="asgNota" maxlength="200" placeholder="Ej: sube 2,5 kg en banca si las 8 reps salen limpias" oninput="S.asg.nota=this.value">${esc(a.nota)}</textarea></div>
    <button class="btn primary go" onclick="asignar()" ${a.sel.size?'':'disabled'}>Asignar a ${a.sel.size} cliente${a.sel.size===1?'':'s'}</button></div>`)}
 // Dos rutinas el mismo día: solo podrá hacer una.
-function chocanDias(p,a){const L=[],F=[];for(const cid of a.sel){const x=accesoDe(cid),f=planLibre(x)||!x?.dias?.length?[]:[...a.dias].filter(d=>!x.dias.includes(d)).sort();if(f.length)F.push(`${nombreCliente(S.clientes.find(c=>c.id===cid)||{})} no entrena ${listaY(f.map(d=>NOMDIA[d]))}: sus días son ${diasTxt(x)}.`)}
+function chocanDias(p,a){const L=[],F=[];for(const cid of a.sel){const x=accesoDe(cid),f=planLibre(x)||!x?.dias?.length?[]:[...a.dias].filter(d=>!x.dias.includes(d)).sort();if(f.length)F.push(`${nombreCliente(S.clientes.find(c=>c.id===cid)||{})} no entrena ${listaY(f.map(d=>NOMDIA[d]))}: sus días son ${listaY(x.dias.map(d=>NOMDIA[d]))}.`)}
   for(const cid of a.sel)if(!planLibre(accesoDe(cid)))for(const x of S.asigDe?.[cid]||[])if(x.id!==p.id){const d=(x.dias||[]).filter(y=>a.dias.has(y));if(d.length)L.push(`${nombreCliente(S.clientes.find(c=>c.id===cid)||{})} ya tiene «${x.nombre}» el ${d.map(y=>NOMDIA[y]).join(', ')}`)}
   return(F.length?`<div class="notice" style="background:var(--warn-bg);color:var(--fg)">${F.map(esc).join('<br>')}</div>`:'')+(L.length?`<div class="notice" style="background:var(--warn-bg);color:var(--fg)">${L.map(esc).join('<br>')}. Ese día solo hará una de las dos.</div>`:'')}
 async function asignar(){const a=S.asg,p=S.plantillas.find(x=>x.id===a.pid);if(!a.sel.size)return;const nota=($('#asgNota')?.value||'').trim().slice(0,200);
