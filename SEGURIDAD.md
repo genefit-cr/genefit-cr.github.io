@@ -48,6 +48,10 @@ En **Authentication → Configuración**:
 - **Dominios autorizados**: deja `genefit-cr.github.io`, `localhost`, `genefit-1a52a.firebaseapp.com` y `genefit-1a52a.web.app`. Borra cualquier otro.
   Los dos de Firebase son necesarios: ahí se abre la página de los correos para cambiar la clave.
 
+### Enlace del correo «Olvidé mi clave»
+En **Authentication → Plantillas → Restablecer contraseña → lápiz → Personalizar URL de acción** va `https://genefit-cr.github.io/`.
+Así el enlace abre Genefit, que guarda la clave nueva y entra. Sin eso abre la página en blanco de Firebase, que no regresa a la app.
+
 ### 3. Limitar la clave de la web
 La `apiKey` que está en `index.html` es pública por diseño en todas las apps de Firebase:
 lo que protege los datos son las reglas. Aun así, conviene limitarla:
