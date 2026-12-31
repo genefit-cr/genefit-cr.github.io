@@ -57,6 +57,7 @@ function recordar() {
       } catch (err) { console.warn(String(err)); }
     });
   } finally { candado.releaseLock(); }
+  try { reportes(); } catch (err) { console.warn(String(err)); } // Reportes.gs
 }
 
 /* Dos horas antes. Si entrena antes de las 9 a. m., la noche anterior a las 8. */

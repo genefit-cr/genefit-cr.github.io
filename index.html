@@ -676,6 +676,7 @@ function suscribirCliente(){
   sub('modo',S.db.collection(PRIV()+'/fotos'),s=>S.fotos=docs(s));
   sub('modo',S.db.collection(BASE()+'/comprobantes').orderBy('fecha','desc').limit(3),s=>S.comp=docs(s));
   S.evals=[];sub('modo',S.db.collection(BASE()+'/evaluaciones'),s=>S.evals=docs(s).sort((a,b)=>b.fecha-a.fecha),()=>{S.evals=[]});
+  S.correoCfg=undefined;sub('modo',S.db.doc(PRIV()+'/ajustes/correo'),s=>{S.correoCfg=s.exists?s.data():null});
   S.resena=undefined;if(!S.esOwner)sub('modo',S.db.doc('resenas/'+S.me),s=>{S.resena=s.exists?s.data():null},()=>{S.resena=undefined});
   S.calif=null;sub('modo',S.db.doc('config/calificacion'),s=>{S.calif=s.exists?s.data():null},()=>{S.calif=null});
   suscribirRetos();
@@ -735,6 +736,7 @@ function render(){
   else if(S.vista==='sesion'&&S.ses){html=vSesion();nav=false;top=false}
   else if(S.vista==='editor'&&S.draft){html=vEditor();nav=false;top=false}
   else if(S.vista==='ej'&&S.ejSel){html=vEjercicio();nav=false;top=false}
+  else if(S.vista==='reporte'){html=vReporte();nav=false;top=false}
   else if(S.vista==='medallas'){html=vMedallas();nav=false;top=false}
   else if(S.vista==='dolor'&&S.modo==='cliente'&&S.perfil){html=vDolor();nav=false;top=false}
   else if(S.vista==='cliente'&&S.det){html=vClienteDet();nav=false;top=false}
@@ -777,14 +779,14 @@ async function salir(){if(S.ses&&!confirmSalir){confirmSalir=true;return toast('
   await soltarAvisos();
   try{await S.auth.signOut()}catch(e){}
   try{await S.db.terminate();await S.db.clearPersistence()}catch(e){console.warn(e)}
-  ['hierro2-sesion','gf-visto','gf-modo','gf-soycliente','gf-tema','gf-huella','gf-rec','gf-rec-no','gf-rec-off'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+  ['hierro2-sesion','gf-visto','gf-modo','gf-soycliente','gf-tema','gf-huella','gf-rec','gf-rec-no','gf-rec-off','gf-mes'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
   try{Object.keys(localStorage).filter(k=>k.startsWith('gf-pagos-')).forEach(k=>localStorage.removeItem(k))}catch(e){} // copia de nombres y montos
   try{sessionStorage.removeItem('gf-desbloq')}catch(e){}
   borrarBorrador();location.reload()}
 let confirmSalir=false;
 function abrirCuenta(){const nom=S.perfil?.alias||S.meName||'Tu cuenta',cl=S.modo==='cliente'&&S.perfil?.ficha&&!S.acceso?.bloqueado;
   abrirHoja(`<div class="row between"><div class="row">${avatar(nom)}<div><h2>${esc(nom)}</h2><span class="small">${esc(S.auth?.currentUser?.email||'')}</span></div></div><button class="iconbtn" onclick="cerrarHoja()" aria-label="Cerrar">${IC.x}</button></div>
-   <div class="body" style="margin-top:20px">${cl?`${filaRecordatorio()}<button class="btn ghost block" onclick="cerrarHoja();editarFicha()">Actualizar mi ficha</button>`:''}<button class="btn ghost block" onclick="verPolitica()">Tu privacidad</button><button class="btn danger block" onclick="if(S.ses&&!confirmSalir)salir();else{cerrarHoja();salir()}">Salir de mi cuenta</button></div>`)}
+   <div class="body" style="margin-top:20px">${cl?`${filaRecordatorio()}${filaReporte()}<button class="btn ghost block" onclick="cerrarHoja();editarFicha()">Actualizar mi ficha</button>`:''}<button class="btn ghost block" onclick="verPolitica()">Tu privacidad</button><button class="btn danger block" onclick="if(S.ses&&!confirmSalir)salir();else{cerrarHoja();salir()}">Salir de mi cuenta</button></div>`)}
 /* WhatsApp de Génesis (Costa Rica +506) */
 const WHATSAPP='50660252568';
 const enlaceWA=t=>`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(t)}`;
@@ -967,6 +969,7 @@ function verPolitica(){abrirHoja(`<div class="row between"><h2>Tu privacidad</h2
   <p><b>Qué se guarda:</b> tu cuenta (correo, nombre, sexo), tu ficha (edad, experiencia, salud, lesiones y tu meta), tus entrenos y récords, medidas y fotos si las registras, sesiones y comprobantes de pago, el chat con tu coach y la calificación que le des.</p>
   <p><b>Para qué:</b> solo para entrenarte y llevar tu cuenta. No se venden ni se comparten con otras empresas, ni se usan para publicidad.</p>
   <p><b>Recordatorios:</b> si entrenas por sesiones, te avisamos en tu teléfono o a tu correo antes de cada entreno. Los apagas cuando quieras al tocar tu inicial, arriba a la derecha.</p>
+  <p><b>Reporte del mes:</b> cada mes, contado desde tu pago, te llega a tu correo una evaluación de tus entrenos, sin tu peso ni tus medidas. Se apaga en el mismo lugar.</p>
   <p><b>Quién los ve:</b> tú y ${ENTRENA.corto}. Otros clientes no ven nada tuyo, salvo tu nombre y tu marca si te unes a un reto. La calificación que le des a tu coach solo cuenta para el promedio, que sí ven todos. Tus medidas y fotos privadas las ves solo tú.</p>
   <p><b>Dónde:</b> en Firebase, el servicio de bases de datos de Google, en servidores de Estados Unidos, con conexión cifrada y reglas que deciden quién ve cada dato.</p>
   <p><b>Tus derechos (Ley 8968):</b> puedes pedir ver, corregir o borrar tus datos, o retirar tu autorización, escribiéndole a ${ENTRENA.corto}. No tiene costo. Si sientes que no se respetaron, puedes acudir a la PRODHAB.</p>
@@ -1059,7 +1062,7 @@ function verDiaCalor(k){const x=GR.calor?.[k];if(x)$('#calor-l').textContent=x.m
 function vHoy(){const H=S.hist,nom=(S.perfil?.alias||S.meName||'').split(' ')[0]||'atleta',rc=racha();
   let h=`<div class="stack" style="padding-top:14px">${cab(esc(CAP(new Date().toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'short'}))),nom,rc?`<button class="pRa" onclick="irA('progreso')" aria-label="Racha de ${rc} semanas"><b class="num">${llama}${rc}</b>${rc===1?'semana':'semanas'}</button>`:'')}`;
   const s=sesDe(S.perfil,S.acceso),quedan=!S.esOwner&&s.comp&&s.rest>0&&!s.pend,pronto=planVigente(S.acceso)&&Math.ceil((S.acceso.pagoHasta-Date.now())/DIA)<=5;
-  h+=tarjetaSaludo()+(pronto?tarjetaPlan():'');
+  h+=tarjetaSaludo()+tarjetaReporte()+(pronto?tarjetaPlan():'');
   if(quedan)h+=`<button class="card" style="color:var(--fg);text-align:left;gap:10px" onclick="irA('coach')"><span class="row between" style="width:100%"><b>Sesiones con ${ENTRENA.corto}</b><span class="small">Te quedan <b style="color:var(--fg)">${s.rest} de ${s.tot}</b></span></span><span class="prog" style="width:100%;height:8px"><i style="width:${s.rest/s.tot*100}%"></i></span>${s.vence?`<span class="small">${venceTxt(s)}</span>`:''}${diasTxt(S.acceso)?`<span class="small">Tus días: <b style="color:var(--fg)">${diasTxt(S.acceso)}</b></span>`:''}</button>`;
   else if(s.comp||s.pend||!(planVigente(S.acceso)||S.acceso?.autorizado))h+=tarjetaSesiones();
   h+=tarjetaSexo()+tarjetaHuella()+bannerInstalar();
@@ -1700,7 +1703,7 @@ function progResumen(){const H=S.hist,n=S.per||12,w=porSemana(H,n),k=S.proVar||'
   const U={volumen:['Peso','kg'],entrenos:['Entrenos','entrenos'],series:['Series','series']};
   let h=`<section class="card"><div class="chips">${Object.entries(U).map(([x,[l]])=>`<button class="chip" aria-pressed="${k===x}" onclick="S.proVar='${x}';render()">${l}</button>`).join('')}</div><div><span class="small">${k==='volumen'?'Has levantado':'Has completado'}</span><div class="pBig num">${kg(tot)}<i>${U[k][1]}</i></div>${con?`<span class="small">Unos ${kg(cerr.reduce((a,s)=>a+s[k],0)/con)} por semana entrenada</span>`:''}</div>${con?`${area(cerr.map(s=>s[k]),330,130,{cero:1})}<div class="row between small"><span>${fecha(cerr[0].ini)}</span><span>Semana del ${fecha(cerr.at(-1).ini)}</span></div>`:'<span class="small">La gráfica aparece cuando termine tu primera semana.</span>'}<div class="pSeg min">${[[4,'4 semanas'],[12,'12 semanas']].map(([x,l])=>`<button aria-pressed="${n===x}" onclick="S.per=${x};render()">${l}</button>`).join('')}</div></section>
    <div class="grid2">${[[HP.length,'entrenos'],[racha(),'semanas de racha'],[HP.length?Math.round(suma(HP,'min')/HP.length)+'<span class="u"> min</span>':'—','por entreno'],[prs,'récords']].map(([a,b])=>`<div class="tile"><span class="big num">${a}</span><span class="tiny">${b}</span></div>`).join('')}</div>`;
-  h+=tarjetaMeta()+tarjetaMedallas()+sec('Tu constancia','<span>12 semanas</span>')+`<section class="card">${calor(H)}</section>`;
+  h+=(mesesDe().length?`<button class="btn ghost block" onclick="verReporte()">Ver mi reporte del mes</button>`:'')+tarjetaMeta()+tarjetaMedallas()+sec('Tu constancia','<span>12 semanas</span>')+`<section class="card">${calor(H)}</section>`;
   const E=ejerciciosHechos(H).map(e=>({...e,P:sesionesDe(HP,e.nombre)})).filter(e=>e.P.length>1).sort((a,b)=>(b.P.at(-1).max/b.P[0].max)-(a.P.at(-1).max/a.P[0].max)).slice(0,5);
   if(E.length)h+=sec('Donde más has subido',`<button onclick="S.progTab='ejercicios';render()">Ver todos</button>`)+`<section class="card pEx">${E.map(e=>{const d=e.P.at(-1).max-e.P[0].max;return `<button onclick="abrirEj(${J(e.nombre)})"><span class="grow"><b class="t">${esc(e.nombre)}</b><span class="small num">${fmt(e.P[0].max)} a ${fmt(e.P.at(-1).max)} kg</span></span>${area(e.P.map(p=>p.max),74,36,{fijo:1})}<span class="r"><b class="num" ${d>0?'style="color:var(--up)"':''}>${d>0?'+':''}${fmt(d)}</b>kg</span></button>`}).join('')}</section>`;
   h+=sec('Músculos trabajados')+bloqueMus(H,30,'Este mes te falta');
@@ -1889,7 +1892,7 @@ const conHoras=a=>!!a?.dias?.some(d=>horaDe(a,d));
 const hastaRec=(c,a)=>a?.eliminado||a?.bloqueado||!(sesDe(c,a).pagas>0)?0:Math.max(...Object.values(a.sesAprob||{}).filter(v=>+v?.c>0).map(v=>v.v||4e12),a.sesCompradas?4e12:0);
 const firmaRec=(c,a)=>JSON.stringify([c?.alias,(a?.dias||[]).map(d=>d+horaDe(a,d)),hastaRec(c,a)]);
 const puedePush=()=>!!LLAVE_AVISOS&&'PushManager' in window&&'Notification' in window&&'serviceWorker' in navigator;
-let recT=null;function sincRecordatorios(){clearTimeout(recT);if(AVISOS_URL&&S.me&&S.listo)recT=setTimeout(mandarHorarios,4000)}
+let recT=null;function sincRecordatorios(){clearTimeout(recT);if(AVISOS_URL&&S.me&&S.listo)recT=setTimeout(()=>{mandarHorarios();mandarMes()},4000)}
 async function mandarHorario(x){const sesion=await S.auth.currentUser.getIdToken();await fetch(AVISOS_URL,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({tipo:'horario',sesion,...x})})}
 let recYa=false;async function mandarHorarios(){if(recYa||S.saliendo||navigator.onLine===false||!S.auth?.currentUser)return;recYa=true;
   try{if(S.modo==='coach'&&S.esOwner){const k='gf-rec-c',V=ls.get(k,{});
@@ -1915,6 +1918,66 @@ function tarjetaRecordatorio(){if(S.esOwner||!conHoras(S.acceso)||!hastaRec(S.pe
   return `<section class="card"><div class="row" style="align-items:flex-start"><span class="camp">${IC.camp}</span><div class="grow"><b style="font-size:17px">Recordatorio en este teléfono</b><div class="small">${instalar?'Para recibir el aviso en tu iPhone, agrega Genefit a tu pantalla de inicio: toca <b>Compartir</b> y luego <b>«Agregar a pantalla de inicio»</b>. Mientras tanto te llega por correo.':'Te avisamos por correo antes de cada sesión. Si prefieres, te llega como aviso a este teléfono, aunque tengas Genefit cerrada.'}</div></div><button class="iconbtn" onclick="ls.set('gf-rec-no',true);render()" aria-label="No mostrar más">${IC.x}</button></div>${instalar?'':`<button class="btn primary block" onclick="activarRecordatorio()">Recibirlo en este teléfono</button>`}</section>`}
 function filaRecordatorio(){if(!conHoras(S.acceso))return'';const off=ls.get('gf-rec-off',false),tel=puedePush()&&Notification.permission==='granted';
   return `<div class="row between" style="padding:4px 2px 8px"><div class="grow"><b>Recordatorios de entreno</b><div class="small">${off?'Apagados':tel?'Te llegan a este teléfono':'Te llegan por correo'}</div></div><button class="switch" role="switch" aria-checked="${!off}" aria-label="Recordatorios de entreno" onclick="cambiarRecordatorio(${off})"><i></i></button></div>${!off&&!tel&&puedePush()&&Notification.permission==='default'?`<button class="btn ghost block" onclick="activarRecordatorio()">Recibirlos en este teléfono</button>`:''}`}
+
+/* ================= Reporte del mes ================= */
+/* El mes de cada cliente se cuenta desde el día en que Génesis confirmó su pago. Se calcula de los entrenos: no se guarda.
+   El correo lo manda avisos-correo/Reportes.gs al cumplirse el mes, con el resumen que le deja la app.
+   Por correo no van el peso, las medidas ni la meta de peso: esos solo se ven dentro de Genefit. */
+const masMeses=(t,k)=>{const d=new Date(t),x=new Date(d.getFullYear(),d.getMonth()+k,1);x.setDate(Math.min(d.getDate(),new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x.getTime()};
+/* Todos los meses pagados, del más viejo al que está en curso. Si pasa más de 15 días sin pagar, la cuenta vuelve a empezar con el pago nuevo. */
+function mesesPagos(a){const ini=t=>new Date(t).setHours(0,0,0,0),P=[...Object.values(a?.sesAprob||{}).filter(v=>v&&!v.cortesia).map(v=>({t:v.f||v.t,v:v.c>0?v.v:0})),...Object.values(a?.planReg||{}).map(v=>({t:v?.t})),...(a?.sesPaq||[]).map(p=>({t:p.t}))].filter(p=>p.t>0).sort((x,y)=>x.t-y.t);
+  if(!P.length&&a?.ultPago)P.push({t:a.ultPago});const C=[],ya=Date.now();
+  for(const p of P){let c=C.at(-1);if(!c||p.t>c.fin+15*DIA)C.push(c={t:ini(p.t),fin:0});c.fin=Math.max(c.fin,p.v||masMeses(Math.max(p.t,c.fin),1))}
+  if(C.length&&a.pagoHasta)C.at(-1).fin=Math.max(C.at(-1).fin,a.pagoHasta);
+  return C.flatMap((c,i)=>{const L=[],tope=Math.min(ya,C[i+1]?.t??Infinity);for(let k=0;;k++){const x=masMeses(c.t,k);if(k&&x>=c.fin-DIA||x>=tope)break;L.push({a:x,b:Math.min(masMeses(c.t,k+1),C[i+1]?.t??Infinity)})}return L})}
+const juntar=L=>L.length>1?L.slice(0,-1).join(', ')+' y '+L.at(-1):L[0]||'';
+const rangoMes=p=>`${fecha(p.a)} al ${fecha(p.b-DIA/2)}`;
+function datosMes(H,p,o={}){const {a,b}=p,M=H.filter(h=>h.fecha>=a&&h.fecha<b),antes=H.filter(h=>h.fecha<a),pa=masMeses(a,-1),r1=x=>Math.round(x*10)/10,te=!o.det,E=ejerciciosHechos(M),fin=o.cerrar||b<=Date.now();
+  const sube=E.map(e=>{const P=sesionesDe(M,e.nombre),V=sesionesDe(antes,e.nombre),de=V.length?Math.max(...V.map(x=>x.max)):P[0].max;return[e.nombre,r1(de),r1(Math.max(...P.map(x=>x.max)))]}).filter(([,x,y])=>x>0&&y>x).sort((x,y)=>y[2]/y[1]-x[2]/x[1]);
+  const med=(o.L||[]).filter(m=>m.fecha>=a&&m.fecha<b).sort((x,y)=>y.i-x.i||y.fecha-x.fecha),mt=o.meta&&o.meta.tipo!=='peso'&&o.meta.t<b?metaAvance(o.meta,H.filter(h=>h.fecha<b),[]):null;
+  const n=M.length,sem=new Set(M.map(h=>Math.min(3,Math.floor((h.fecha-a)/(7*DIA))))).size,pn=antes.filter(h=>h.fecha>=pa).length,mus=cargaMus(M,a,b),K=Object.entries(mus).sort((x,y)=>y[1]-x[1]).map(x=>x[0]);
+  const falta=K.length?['pecho','dorsales','hombros','cuádriceps','femorales','glúteos','abdomen'].filter(x=>(mus[x]||0)<mus[K[0]]*.12).slice(0,3):[],EV=(o.evals||[]).filter(e=>e.fecha<b).sort((x,y)=>x.fecha-y.fecha),ult=EV.at(-1),ef=!!ult&&ult.fecha>=a;
+  const ev=[],igual=E.find(e=>e.n>2&&!sube.some(x=>x[0]===e.nombre));
+  if(n&&fin){ev.push(['Constancia',`${te?'Entrenaste':'Entrenó'} ${sem} de las 4 semanas, ${n} ${n===1?'vez':'veces'} en total.${pn?n===pn?' Igual que el mes anterior.':` Fueron ${n>pn?n-pn+' más':pn-n+' menos'} que el mes anterior.`:''}`]);
+    if(E.some(e=>e.rm>0))ev.push(['Fuerza',sube.length?`${te?'Subiste':'Subió'} el peso en ${sube.length} ${sube.length===1?'ejercicio':'ejercicios'}.`:`${te?'Mantuviste tus':'Mantuvo sus'} pesos.`]);
+    if(K.length)ev.push(['Músculos',`Lo que más ${te?'trabajaste':'trabajó'}: ${juntar(K.slice(0,3))}.${falta.length?` Lo que menos: ${juntar(falta)}.`:' Buen balance entre los músculos grandes.'}`]);
+    ev.push(['Para el próximo mes',sem<4?(te?'Entrena todas las semanas, aunque alguna sesión sea corta.':'Que entrene todas las semanas, aunque alguna sesión sea corta.'):falta.length?(te?`Pregúntale a Gene si te conviene más trabajo de ${juntar(falta)}.`:`Revisa si le conviene más trabajo de ${juntar(falta)}.`):igual?`${te?'Busca':'Que busque'} una repetición más en ${igual.nombre}.`:te?'Sigue con el mismo ritmo.':'Que siga con el mismo ritmo.'])}
+  const cierre=pn&&n>pn?'Entrenaste más que el mes anterior. Así se construye el progreso.':sube.length?'Terminaste el mes levantando más que antes. Tu esfuerzo se nota.':sem===4?'Entrenaste todas las semanas. Esa constancia es la que da resultados.':'Cada entreno cuenta, y estos ya son tuyos. Vamos por más.';
+  return {a,b,n,min:suma(M,'min'),kg:Math.round(suma(M,'volumen')),pr:M.reduce((s,h)=>s+(h.prs?.length||0),0),sem,pn,sube:sube.slice(0,3),med,ev,cierre,ef,cuerpo:ef?[EV.at(-2),ult]:null,mus:K.map(k=>[k,mus[k]]),meta:mt?[metaTitulo(o.meta)+(o.meta.tipo==='fuerza'?' en '+o.meta.ej:''),Math.floor(mt.p*100)]:null}}
+const mesesDe=det=>mesesPagos(det?accesoDe(S.det.id):S.acceso);
+function verReporte(det,a){S.repDe=det?'det':'yo';S.repA=a||mesesDe(det).at(-1)?.a;S.vista='reporte';render();scrollTo(0,0)}
+function cerrarReporte(){S.vista=S.repDe==='det'&&S.det?'cliente':null;render();scrollTo(0,0)}
+function vReporte(){const det=S.repDe==='det'&&S.det,H=det?S.det.hist:S.hist,T=mesesDe(det),i=Math.max(0,T.findIndex(p=>p.a===S.repA)),p=T[i];
+  let h=`<div class="stack" style="padding-top:18px"><div class="row"><button class="iconbtn" onclick="cerrarReporte()" aria-label="Volver">${IC.back}</button><h1 class="grow" style="font-size:24px">Reporte del mes</h1></div>`;
+  if(!p)return h+`<div class="empty">El reporte empieza cuando se confirma el primer pago.</div></div>`;
+  const este=p.b>Date.now(),L=H.length?(det?susMedallas():misMedallas()):[],c=det?S.clientes.find(x=>x.id===det.id):S.perfil,r=datosMes(H,p,{L,meta:c?.ficha?.meta,evals:det?det.evals:S.evals,det}),mueve=(d,l,g)=>`<button class="iconbtn" ${T[i+d]?`onclick="S.repA=${T[i+d].a};render()"`:'disabled style="opacity:.3"'} aria-label="${l}">${g}</button>`;
+  h+=`<div class="row between">${mueve(-1,'Mes anterior',IC.back)}<div style="text-align:center"><b style="font-size:18px;display:block">${rangoMes(p)}</b><span class="small">${este?'En curso':`Mes ${i+1}`}</span></div>${mueve(1,'Mes siguiente',`<span style="display:flex;transform:scaleX(-1)">${IC.back}</span>`)}</div>`;
+  if(!r.n)return h+`<div class="empty">${este?(det?'Todavía no entrena este mes.':'Este mes todavía no entrenas. Tu primer entreno aparece aquí.'):'No hay entrenos en este mes.'}</div></div>`;
+  h+=`<section class="card"><div><span class="small">${este?(det?'Lleva':'Llevas'):(det?'Completó':'Completaste')}</span><div class="pBig num" style="color:var(--accent)">${r.n}<i>${r.n===1?'entreno':'entrenos'}</i></div>${r.pn&&r.n>r.pn?`<span class="dl up">${IC.mas2}${r.n-r.pn} más que el mes anterior</span>`:''}</div>${este?`<span class="small">La evaluación completa sale el ${fechaLarga(p.b)}.</span>`:det?'':`<p style="margin:0;line-height:1.5">${r.cierre}</p>`}</section>
+   <div class="grid2">${[[kg(r.min),'minutos'],[kg(r.kg)+'<span class="u"> kg</span>','levantados'],[r.sem,r.sem===1?'semana con entreno':'semanas con entreno'],[r.pr,r.pr===1?'récord':'récords']].map(([a,b])=>`<div class="tile"><span class="big num">${a}</span><span class="tiny">${b}</span></div>`).join('')}</div>`;
+  if(r.ev.length)h+=sec('Evaluación')+`<section class="card">${r.ev.map(([t,x])=>`<div><b>${t}</b><div class="small" style="line-height:1.5">${esc(x)}</div></div>`).join('')}</section>`;
+  if(r.sube.length)h+=sec(det?'Donde más subió':'Donde más subiste')+`<section class="card pEx">${r.sube.map(([n,a,b])=>`<button onclick="abrirEj(${J(n)}${det?",'det'":''})"><span class="grow"><b class="t">${esc(n)}</b><span class="small num">de ${fmt(a)} a ${fmt(b)} kg</span></span><span class="r"><b class="num" style="color:var(--up)">+${fmt(b-a)}</b>kg</span></button>`).join('')}</section>`;
+  if(r.mus.length){const mx=r.mus[0][1];h+=sec('Músculos trabajados')+`<section class="card"><div class="pMus">${cuerpo(Object.fromEntries(r.mus.map(([k,n])=>[k,n/mx])))}<div class="l">${r.mus.slice(0,5).map(([k,n])=>`<div>${esc(CAP(k))}<span class="num">${Math.round(n)}</span><u><i style="width:${n/mx*100}%"></i></u></div>`).join('')}</div></div></section>`}
+  if(r.cuerpo){const [x,y]=r.cuerpo,D=[['peso','peso','kg'],['grasa','grasa','%'],['cintura','cintura','cm'],['brazo','bíceps','cm'],['pierna','muslo','cm']].filter(([k])=>y[k]!=null).slice(0,3);
+    if(D.length)h+=sec(det?'Su cuerpo':'Tu cuerpo')+`<section class="card"><div class="pD num">${D.map(([k,l,u])=>`<span><b>${fmt(y[k])}<i>${u}</i></b>${l}${x?.[k]!=null?`<br><span class="dl">${y[k]>x[k]?'+':''}${fmt(Math.round((y[k]-x[k])*10)/10)} ${u}</span>`:''}</span>`).join('')}</div><span class="small">Medido el ${fecha(y.fecha)}${x?`, comparado con el ${fecha(x.fecha)}`:''}.${det?'':' Por correo no se manda.'}</span></section>`}
+  if(r.med.length)h+=sec(det?'Medallas que ganó':'Medallas que ganaste')+`<section class="card"><div class="medG">${r.med.slice(0,6).map(m=>medBoton(m,det)).join('')}</div></section>`;
+  if(r.meta)h+=sec(det?'Su meta':'Tu meta')+`<section class="card"><div class="row between"><b>${esc(r.meta[0])}</b><b class="num">${r.meta[1]} %</b></div><div class="prog" style="height:8px"><i style="width:${r.meta[1]}%"></i></div></section>`;
+  return h+'</div>'}
+/* En Hoy, durante una semana: el del mes que se acaba de cumplir */
+function tarjetaReporte(){const p=mesesPagos(S.acceso).filter(p=>p.b<=Date.now()).at(-1),k='gf-mes-visto-'+S.me;if(S.esOwner||!p||Date.now()-p.b>7*DIA||ls.get(k,0)===p.a)return'';
+  const n=S.hist.filter(h=>h.fecha>=p.a&&h.fecha<p.b).length;if(!n)return'';
+  return `<section class="card line"><div><b style="font-size:17px">Tu evaluación del mes está lista</b><div class="small">Hiciste ${n} ${n===1?'entreno':'entrenos'} del ${rangoMes(p)}. Mira en qué avanzaste.</div></div><button class="btn primary block" onclick="ls.set('${k}',${p.a});verReporte(false,${p.a})">Ver mi evaluación</button></section>`}
+/* Deja en el programa de avisos el resumen del mes en curso y del anterior, solo cuando cambia. */
+let mesYa=false;async function mandarMes(){if(mesYa||S.modo!=='cliente'||S.esOwner||S.saliendo||!S.perfil||!S.acceso||S.acceso.bloqueado||!S.hist.length||S.correoCfg===undefined||navigator.onLine===false||!S.auth?.currentUser)return;
+  const L=misMedallas();if(!L)return;const off=S.correoCfg?.reporte===false;
+  // El que está en curso va con la evaluación como si ya hubiera terminado: así queda lista aunque la persona no vuelva a abrir Genefit.
+  const meses=mesesPagos(S.acceso).slice(-2).map(p=>datosMes(S.hist,p,{L,meta:S.perfil.ficha?.meta,evals:S.evals,cerrar:1})).filter(r=>r.n).map(({cuerpo,mus,...r})=>({...r,med:r.med.slice(0,3).map(m=>tMed(m.F,m.n))}));
+  if(!meses.length&&!off)return;const f=JSON.stringify([S.me,S.perfil.alias,S.perfil.sexo,off,meses]),v=ls.get('gf-mes',null);if(v?.f===f&&Date.now()-v.t<7*DIA)return;mesYa=true;
+  try{const sesion=await S.auth.currentUser.getIdToken();await fetch(AVISOS_URL,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({tipo:'mes',sesion,off,meses})});ls.set('gf-mes',{f,t:Date.now()})}catch(e){console.warn('mes',e)}finally{mesYa=false}}
+/* Va en la carpeta privada, para que siga apagado aunque cambie de teléfono. */
+async function cambiarReporte(on){if(await escribir(()=>S.db.doc(PRIV()+'/ajustes/correo').set({reporte:on},{merge:true}),on?'Te llegará el reporte de cada mes':'Ya no te llegará el reporte')){S.correoCfg={...S.correoCfg,reporte:on};abrirCuenta();mandarMes()}}
+function filaReporte(){if(S.esOwner)return'';const on=S.correoCfg?.reporte!==false;
+  return `<div class="row between" style="padding:4px 2px 8px"><div class="grow"><b>Reporte del mes</b><div class="small">${on?'Te llega por correo al cumplir cada mes de tu pago':'Apagado'}</div></div><button class="switch" role="switch" aria-checked="${on}" aria-label="Reporte del mes por correo" onclick="cambiarReporte(${!on})"><i></i></button></div>`}
 
 /* ================= Entrar con huella o cara (WebAuthn) ================= */
 /* La huella nunca sale del teléfono: el sistema solo confirma que es la misma persona.
@@ -2377,7 +2440,7 @@ function vClienteDet(){const d=S.det,c=S.clientes.find(x=>x.id===d.id)||{id:d.id
   h+=({resumen:detResumen,progreso:detProgreso,cuerpo:detCuerpo}[tab]||detResumen)(d,c,n);
   return h+'</div>'}
 function detResumen(d,c,n){const dl=dolorDe(c),a=accesoDe(d.id),H=d.hist,mt=d.id!==S.me&&c.ficha?.meta;
-  let h=(mt?sec('Su meta')+metaHTML(mt,H,pesajes(d.med,d.evals),false,c.compartir):'')+(L=>{const G=L?ganadas(L):[];return G.length?sec('Sus medallas',`<button onclick="verMedallas(true)">Ver todas</button>`)+`<section class="card"><div class="medG">${G.slice(0,3).map(m=>medBoton(m,true)).join('')}</div><span class="small">Tiene ${G.length} de ${L.length}.</span></section>`:''})(H.length&&susMedallas())+(H.length?sec('Su semana')+semana(H)+sec('Constancia','<span>12 semanas</span>')+`<section class="card">${calor(H,true)}</section>`+sec('Músculos trabajados')+bloqueMus(H,30,'Este mes le falta','No entrenó en los últimos 30 días.')+sec('Ficha y rutinas'):'');
+  let h=(H.length&&mesesDe(true).length?`<button class="btn ghost block" onclick="verReporte(true)">Ver su reporte del mes</button>`:'')+(mt?sec('Su meta')+metaHTML(mt,H,pesajes(d.med,d.evals),false,c.compartir):'')+(L=>{const G=L?ganadas(L):[];return G.length?sec('Sus medallas',`<button onclick="verMedallas(true)">Ver todas</button>`)+`<section class="card"><div class="medG">${G.slice(0,3).map(m=>medBoton(m,true)).join('')}</div><span class="small">Tiene ${G.length} de ${L.length}.</span></section>`:''})(H.length&&susMedallas())+(H.length?sec('Su semana')+semana(H)+sec('Constancia','<span>12 semanas</span>')+`<section class="card">${calor(H,true)}</section>`+sec('Músculos trabajados')+bloqueMus(H,30,'Este mes le falta','No entrenó en los últimos 30 días.')+sec('Ficha y rutinas'):'');
   h+=d.id!==S.me?(c.ficha?`<section class="card"><div class="row between"><b>Ficha inicial</b><span class="small">${hace(c.ficha.fecha)}</span></div>${fichaFilas(c.ficha)}</section>`:`<section class="card"><b>Ficha inicial</b><span class="small">Todavía no llena su ficha. Se le pide al entrar a Genefit.</span></section>`):'';
   {const q=(S.resenas||[]).find(x=>x.id===d.id);if(q)h+=`<section class="card"><b>Cómo te calificó</b>${resenaHTML(q)}</section>`}
   h+=dl?`<section class="card line" style="border-color:var(--danger)"><div class="row between"><b>Reporta dolor</b><span class="small">${hace(dl.fecha)}</span></div><div style="max-width:240px;margin:0 auto;width:100%">${mapaMusculos([],{color:m=>dl.z[m]?COLD[dl.z[m]]:'var(--m-off)'})}</div><span class="small" style="color:var(--fg)">${esc(zonasTxt(dl.z))}</span>${dl.nota?`<span class="small">«${esc(dl.nota)}»</span>`:''}<span class="small">En sus entrenos le marcamos los ejercicios que cargan esas zonas y le damos alternativas.</span></section>`:'';
@@ -2542,6 +2605,7 @@ async function eliminarCliente(cid,b){if(!b.dataset.ok){b.dataset.ok=1;b.textCon
     for(const r of S.retos||[])await S.db.doc(`retos/${r.id}/participantes/${cid}`).delete();
     if(!S.sinReglasResenas)await S.db.doc('resenas/'+cid).delete();
     await S.db.doc('clientes/'+cid).delete()},`${alias} fue eliminado`);
+  if(ok&&AVISOS_URL)try{const sesion=await S.auth.currentUser.getIdToken();fetch(AVISOS_URL,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({tipo:'mes',sesion,cid})}).catch(()=>{})}catch(e){} // que no le siga llegando nada
   if(ok)cerrarCliente();else{b.disabled=false;b.textContent='Eliminar cliente'}}
 // Un renglón por cliente: qué tiene pagado, hasta cuándo y qué días le tocan.
 function renglonAcceso(c,s){const a=accesoDe(c.id),D=diasPrevios(c.id),v=t=>`<b style="color:var(--fg)">${fechaLarga(t).replace(/ de \d+$/,'')}</b>`;

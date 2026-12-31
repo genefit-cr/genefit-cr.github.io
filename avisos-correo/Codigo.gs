@@ -16,7 +16,7 @@ const AVISOS = {
 const MAX_DIA = 60;
 
 function doPost(e) {
-  try { const d = JSON.parse(e.postData.contents); if (d.tipo === 'horario') programar(d); else avisar(d); } catch (err) { console.warn(String(err)); }
+  try { const d = JSON.parse(e.postData.contents); if (d.tipo === 'horario') programar(d); else if (d.tipo === 'mes') resumir(d); else avisar(d); } catch (err) { console.warn(String(err)); }
   return ContentService.createTextOutput('ok'); // siempre igual: no le cuenta nada a quien pregunte
 }
 
