@@ -642,6 +642,7 @@ function init(){
   if(!window.firebase||!FIREBASE_CONFIG||!FIREBASE_CONFIG.apiKey){S.sinConfig=true;S.listo=true;render();return}
   firebase.initializeApp(FIREBASE_CONFIG);
   S.auth=firebase.auth();S.db=firebase.firestore();
+  S.auth.languageCode='es'; // correos de Firebase en español
   revisarEnlaceClave();
   try{S.db.enablePersistence({synchronizeTabs:true}).then(()=>{S.guardaLocal=true},()=>{})}catch(e){}
   S.auth.onAuthStateChanged(u=>{
@@ -892,7 +893,7 @@ function iniciarPortada(el){
 }
 const ERR_AUTH={'auth/invalid-credential':'Correo o clave incorrectos.','auth/wrong-password':'Clave incorrecta.','auth/user-not-found':'No hay una cuenta con ese correo. Toca «Soy nuevo».','auth/email-already-in-use':'Ya existe una cuenta con ese correo. Toca «Ya tengo cuenta».','auth/weak-password':'La clave debe tener al menos 6 caracteres.','auth/invalid-email':'Ese correo no es válido.','auth/too-many-requests':'Demasiados intentos. Espera un rato e inténtalo de nuevo.','auth/network-request-failed':'Sin conexión. Revisa tu internet.','auth/operation-not-allowed':'Falta activar «Correo electrónico/contraseña» en Firebase Authentication.'};
 async function enviarAuth(ev){ev.preventDefault();const m=$('#amail').value.trim(),c=$('#aclave')?.value,b=$('#abtn'),er=$('#aerr');er.textContent='';b.disabled=true;
-  try{if(S.authModo==='olvido'){await S.auth.sendPasswordResetEmail(m);S.correoEnviado=m;S.authModo='enviado';render();return}
+  try{if(S.authModo==='olvido'){await S.auth.sendPasswordResetEmail(m,{url:'https://genefit-cr.github.io/'});S.correoEnviado=m;S.authModo='enviado';render();return}
     if(S.authModo==='crear'){const nom=$('#anom').value.trim();if(!S.sexoNuevo){er.textContent='Elige hombre o mujer.';b.disabled=false;return}if(c.length<8||/^(\d+|(.)\2+)$/.test(c)){er.textContent='Usa una clave de al menos 8 caracteres que no sea solo números ni una letra repetida.';b.disabled=false;return}const r=await S.auth.createUserWithEmailAndPassword(m,c);await r.user.updateProfile({displayName:nom});S.meName=nom}
     else await S.auth.signInWithEmailAndPassword(m,c)}
   catch(e){er.textContent=ERR_AUTH[e.code]||('No se pudo: '+(e.code||e.message));b.disabled=false}}
