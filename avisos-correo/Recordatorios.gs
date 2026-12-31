@@ -4,7 +4,7 @@
    donde solo las escribe la coach: nadie puede programarse correos por su cuenta.
    El correo de cada cliente se anota la primera vez que abre Genefit, aunque todavía no tenga horas:
    así, cuando la coach las pone, el recordatorio sale solo, sin que la persona haga nada.
-   El aviso llega al teléfono si la persona lo activó; si no, por correo.
+   El correo sale siempre; si la persona dio permiso, llega también al teléfono. Nadie lo puede apagar desde la app.
    La llave de los avisos al teléfono se crea una vez aquí (prepararLlave) y la parte privada nunca sale de este proyecto. */
 const CR = -6 * 36e5; // Costa Rica no cambia de hora
 const MAX_RECORDATORIOS = 35; // correos al día; con los 60 de Codigo.gs no se pasa del tope de Gmail (100)
@@ -31,9 +31,9 @@ function programar(d) {
     if (no('eliminado')) { P.deleteProperty(k); return; }
     if (!r.horas && !Object.keys(horas).length && (cid !== yo || P.getKeys().length > MAX_ANOTADOS)) return;
     r.n = limpio(c.alias && c.alias.stringValue).split(' ')[0]; r.horas = horas; r.hasta = no('bloqueado') ? 0 : Math.max(0, +d.hasta || 0);
-    if (cid === yo) { // el correo, apagarlos y los teléfonos solo los decide cada quien
+    if (cid === yo) { // el correo y los teléfonos solo los trae cada quien
       const correo = datosDe(d.sesion).email; if (typeof correo === 'string' && correo.length < 200) r.e = correo;
-      r.off = d.off === true; r.subs = (r.subs || []).filter(s => s !== d.quita && s !== d.sub);
+      r.subs = (r.subs || []).filter(s => s !== d.quita && s !== d.sub);
       if (typeof d.sub === 'string' && PUSH.test(d.sub)) r.subs = r.subs.concat(d.sub).slice(-3);
     }
     P.setProperty(k, JSON.stringify(r));
@@ -61,7 +61,6 @@ function recordar() {
 
 /* Dos horas antes. Si entrena antes de las 9 a. m., la noche anterior a las 8. */
 function toca(r, ahora) {
-  if (r.off) return null;
   const hoy = Math.floor((ahora + CR) / 864e5) * 864e5 - CR;
   for (let i = 0; i < 2; i++) {
     const dia = hoy + i * 864e5, h = r.horas[(new Date(dia + CR).getUTCDay() + 6) % 7]; if (!h) continue;
@@ -79,14 +78,14 @@ function mensaje(n, t, ahora) {
 
 function correoDe(para, m) {
   return { to: para, name: 'Genefit', subject: m.t,
-    body: m.b + '\n\nVer tu rutina: https://genefit-cr.github.io\n\nPara no recibir estos recordatorios, entra a Genefit, toca tu inicial arriba a la derecha y apágalos.' };
+    body: m.b + '\n\nVer tu rutina: https://genefit-cr.github.io\n\nTe llega porque tienes sesiones programadas con Génesis.' };
 }
 
 function entregar(r, m) {
   let ok = false;
   r.subs = (r.subs || []).filter(s => { const c = avisarTelefono(s); if (c >= 200 && c < 300) ok = true; return c !== 404 && c !== 410; });
-  if (ok) return true;
-  if (!r.e || !hayCupo('CUPO_REC', MAX_RECORDATORIOS)) return false;
+  // El correo va siempre: si alguien silenció Genefit en su teléfono, desde aquí no se nota.
+  if (!r.e || !hayCupo('CUPO_REC', MAX_RECORDATORIOS)) return ok;
   MailApp.sendEmail(correoDe(r.e, m));
   return true;
 }
