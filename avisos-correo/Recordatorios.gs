@@ -114,24 +114,25 @@ function prepararLlave() {
   console.log(P.getProperty('LLAVE_PUB'));
 }
 
-/* Firma ES256 (curva P-256): Apps Script no la trae. */
+/* Firma ES256 (curva P-256): Apps Script no la trae, y su editor no acepta 0n, 1n… */
+const [N0, N1, N2, N3] = [0, 1, 2, 3].map(BigInt);
 const cP = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), cN = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
 const cG = [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
-const modP = (a, m) => { const r = a % m; return r < 0n ? r + m : r; };
-function inverso(a, m) { let r = m, s = modP(a, m), t = 0n, u = 1n; while (s) { const q = r / s; [r, s] = [s, r - q * s]; [t, u] = [u, t - q * u]; } return modP(t, m); }
+const modP = (a, m) => { const r = a % m; return r < N0 ? r + m : r; };
+function inverso(a, m) { let r = m, s = modP(a, m), t = N0, u = N1; while (s) { const q = r / s; [r, s] = [s, r - q * s]; [t, u] = [u, t - q * u]; } return modP(t, m); }
 function sumar(A, B) {
   if (!A) return B; if (!B) return A;
-  if (A[0] === B[0] && modP(A[1] + B[1], cP) === 0n) return null;
-  const l = A[0] === B[0] ? modP((3n * A[0] * A[0] - 3n) * inverso(2n * A[1], cP), cP) : modP((B[1] - A[1]) * inverso(B[0] - A[0], cP), cP), x = modP(l * l - A[0] - B[0], cP);
+  if (A[0] === B[0] && modP(A[1] + B[1], cP) === N0) return null;
+  const l = A[0] === B[0] ? modP((N3 * A[0] * A[0] - N3) * inverso(N2 * A[1], cP), cP) : modP((B[1] - A[1]) * inverso(B[0] - A[0], cP), cP), x = modP(l * l - A[0] - B[0], cP);
   return [x, modP(l * (A[0] - x) - A[1], cP)];
 }
-function porG(k) { let R = null, Q = cG; for (; k; k >>= 1n) { if (k & 1n) R = sumar(R, Q); Q = sumar(Q, Q); } return R; }
+function porG(k) { let R = null, Q = cG; for (; k; k >>= N1) { if (k & N1) R = sumar(R, Q); Q = sumar(Q, Q); } return R; }
 function firmar(d, hash) {
   const z = BigInt('0x' + hex(hash));
   for (;;) { const k = azar(), r = porG(k)[0] % cN, s = modP(inverso(k, cN) * (z + r * d), cN); if (r && s) return b32(r).concat(b32(s)); }
 }
 // Azar de getUuid (122 bits cada uno), mezclado con SHA-256.
-function azar() { let t = ''; for (let i = 0; i < 4; i++) t += Utilities.getUuid(); return BigInt('0x' + hex(sha(bytesDe(t)))) % (cN - 1n) + 1n; }
+function azar() { let t = ''; for (let i = 0; i < 4; i++) t += Utilities.getUuid(); return BigInt('0x' + hex(sha(bytesDe(t)))) % (cN - N1) + N1; }
 const hex = b => b.map(x => (x & 255).toString(16).padStart(2, '0')).join('');
 const b32 = n => n.toString(16).padStart(64, '0').match(/../g).map(x => parseInt(x, 16));
 const bytesDe = t => Utilities.newBlob(t).getBytes();
