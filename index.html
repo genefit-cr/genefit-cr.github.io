@@ -426,6 +426,59 @@ details>summary::after{content:"";flex:none;width:9px;height:9px;margin-right:3p
 .btn.sm{white-space:nowrap}@media(max-width:374px){.rol{display:none}.grid3 .big{font-size:21px;white-space:nowrap}}
 @media(max-width:359px){h1{font-size:25px}.pD b{font-size:20px}.tabs .chip{font-size:13px}.pK b{font-size:26px}}
 .detS{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;text-align:center}.detS>span{font-size:13px;color:var(--muted)}.detS .input{text-align:center;padding:10px 4px;font-size:19px;font-weight:600}
+/* ================= 3D (30 dic 2026) =================
+   Luz desde arriba, volumen suave y sombra abajo. Los íconos (icons/3d) son objetos 3D propios ya dibujados: la app no carga librerías. */
+.i3{display:block;flex:none;object-fit:contain;filter:drop-shadow(0 7px 7px rgba(0,0,0,.5))}
+html{min-height:100%;background:radial-gradient(120% 460px at 50% 0,#22262e,#0d0f12 75%) no-repeat #0d0f12}body{background:none}
+/* Tarjetas con volumen suave: luz desde arriba a la izquierda y sombra abajo */
+:is(.card,.pHero,.pGen,.pK,.tabs,.grid2:has(>.tile),.grid3:has(>.tile)):not(.card *){border-radius:24px;box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 1px 0 0 rgba(255,255,255,.04),inset 0 -2px 3px rgba(0,0,0,.35),0 2px 3px rgba(0,0,0,.4),0 18px 30px -10px rgba(0,0,0,.75)}
+:is(.card,.pGen):not(.card *),.pHero .pie{background:linear-gradient(170deg,#23272e,#17191e 65%)}
+.tile,.pK button{background:linear-gradient(170deg,#23272e,#181b20)}
+#view .stack{gap:20px}#view .stack .stack{gap:14px}
+/* Ejercicio en un estudio: luz de fondo, piso y sombra */
+.pHero .pEst{height:clamp(200px,33svh,280px);background:radial-gradient(62% 70% at 68% 40%,#56606f,transparent),linear-gradient(#2b313b 70%,#1e2229 80%,#262b33)}
+.pAct{background:radial-gradient(60% 75% at 72% 40%,#4b5462,transparent),#20242b}
+.fig.k3,#ficha video.k3{opacity:0}.k3c{position:absolute;pointer-events:none;filter:drop-shadow(-5px 9px 7px rgba(0,0,0,.5))}
+#ficha .hero{background:radial-gradient(60% 60% at 50% 42%,#5a6473,transparent),linear-gradient(#2b313b 78%,#1b1f25 78.4%,#23272e)}#ficha .hero .sombra{display:none}
+.pHero .mu{max-width:25%}.ses-top{background:linear-gradient(#23272e,#15181d);border-radius:0 0 22px 22px;padding-inline:14px;margin-inline:-6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 14px 22px -8px #000}
+/* Botones abombados */
+.btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -3px 5px rgba(0,0,0,.28),0 5px 10px rgba(0,0,0,.4)}
+.btn.primary:is(.go,.block){background-image:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 48%,rgba(0,0,0,.14));box-shadow:inset 0 1.5px 1px rgba(255,255,255,.55),inset 0 -4px 7px rgba(0,0,0,.2),0 3px 0 color-mix(in srgb,var(--accent) 58%,#000),0 14px 20px -6px rgba(0,0,0,.7)}
+.btn:not(:disabled):active{transform:translateY(3px) scale(.99)}
+.cta,.iconbtn,.avatar{background:linear-gradient(#333842,#1c1f25);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 4px 8px rgba(0,0,0,.45)}
+/* Barras y avances redondos */
+.pBar .c{border-radius:12px;background:linear-gradient(90deg,#101216,#262a32 50%,#121418);box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
+.pBar .c i{border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 62%,#000),color-mix(in srgb,var(--accent) 80%,#fff) 36%,color-mix(in srgb,var(--accent) 58%,#000));box-shadow:inset 0 3px 3px rgba(255,255,255,.4)}
+.prog{height:12px;border-radius:9px;background:linear-gradient(#0e1013,#2a2e36)}.prog i{border-radius:9px;background-image:linear-gradient(rgba(255,255,255,.5),transparent 50%,rgba(0,0,0,.28))}
+.mini.m3d{border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 10px rgba(0,0,0,.45)}
+.moneda{filter:drop-shadow(0 8px 8px rgba(0,0,0,.55))}
+.chip:not(.tabs *){background:linear-gradient(#2b2f37,#1c1f25);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 6px rgba(0,0,0,.35)}.chip[aria-pressed="true"]:not(.tabs *){background:linear-gradient(color-mix(in srgb,var(--accent) 26%,#23272e),var(--soft));box-shadow:inset 0 0 0 1.5px var(--accent),0 3px 6px rgba(0,0,0,.35)}
+/* Objetos 3D */
+#nav .i3{width:36px;height:36px;filter:grayscale(1) brightness(.62);transition:filter .2s,scale .25s cubic-bezier(.3,1.6,.5,1)}
+#nav button[aria-current=page] .i3{filter:drop-shadow(0 5px 5px rgba(0,0,0,.6));scale:1.14}
+#nav button{gap:2px;padding:2px 0}#nav,body.coach #nav{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(#23272e,#121419);border-top:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 -12px 26px rgba(0,0,0,.5);border-radius:24px 24px 0 0}
+body{padding-bottom:124px}
+.con3{position:relative;padding-right:112px!important;min-height:112px;justify-content:center}.con3>.i3{position:absolute;right:14px;top:50%;translate:0 -50%;width:88px;height:88px}
+.tile.t3{position:relative;padding-right:58px}.tile.t3>.i3{position:absolute;right:10px;top:50%;translate:0 -50%;width:46px;height:46px}
+.btn>.i3{width:38px;height:38px;margin:-4px 0}
+.pS h3:has(.i3){display:flex;align-items:center;gap:10px}.pS h3 .i3{width:38px;height:38px}
+.pRa .i3{width:26px;height:26px;display:inline-block;vertical-align:-5px;margin-right:3px}
+.sheet{background:linear-gradient(#23272e,#15171b 160px);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 -20px 50px #000}
+/* Resto de la app: campos hundidos, listas, avisos, mensajes y botones del entreno */
+.input:not(.busca),.sets input{background:linear-gradient(#111317,#1b1e24);box-shadow:inset 0 2px 5px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.07)}
+.input:not(.busca):focus{background:linear-gradient(#14171b,#20242a)}.busca{background-color:#15181c;box-shadow:inset 0 2px 5px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.07)}
+.check{background:linear-gradient(#30353e,#1c1f25);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 7px rgba(0,0,0,.4)}
+.check.on{background:linear-gradient(color-mix(in srgb,var(--accent) 80%,#fff),var(--accent) 55%,color-mix(in srgb,var(--accent) 85%,#000));box-shadow:inset 0 1px 1px rgba(255,255,255,.6),0 4px 7px rgba(0,0,0,.4)}
+.notice,.rest{background:linear-gradient(170deg,#2a2e36,#1c1f25);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 6px 12px -4px rgba(0,0,0,.5)}
+.tabs .chip[aria-pressed="true"],.pSeg button[aria-pressed=true]{background:linear-gradient(#3a3f49,#262a31);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 3px 6px rgba(0,0,0,.45)}
+.tabs,.pSeg{background:linear-gradient(#101216,#1a1d23)}
+.msg{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 5px 10px rgba(0,0,0,.35)}
+.marca i{box-shadow:inset 0 1px 1px rgba(255,255,255,.55),inset 0 -2px 3px rgba(0,0,0,.25),0 4px 8px rgba(0,0,0,.5)}
+.camp{background:none;width:52px;height:52px}.camp .i3{width:52px;height:52px}
+:root{--pesa3:url(icons/3d/pesa-c.webp);--chat3:url(icons/3d/chat-c.webp)}body.tema-f{--pesa3:url(icons/3d/pesa-f.webp);--chat3:url(icons/3d/chat-f.webp)}body.tema-m{--pesa3:url(icons/3d/pesa-m.webp);--chat3:url(icons/3d/chat-m.webp)}
+.empty::before{width:92px;height:92px;border-radius:0;background:var(--pesa3) center/contain no-repeat;filter:drop-shadow(0 9px 8px rgba(0,0,0,.5))}.empty.ch::before{background-image:var(--chat3)}
+.pAct .small{max-width:36%}@media(max-width:374px){.con3{padding-right:92px!important}.con3>.i3{width:70px;height:70px}.tile.t3{padding-right:46px}.tile.t3>.i3{width:36px;height:36px;right:8px}.pS h3 .i3{width:32px;height:32px}}
+@media (prefers-reduced-motion:reduce){#nav .i3{transition:none}}
 </style>
 </head>
 <body>
@@ -555,6 +608,10 @@ const IMG='https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exerc
 const IMG2='https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/';
 const src=(id,f)=>IMG+encodeURIComponent(id)+'/'+f+'.jpg';
 const alt2=`onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace(IMG,IMG2)}"`;
+/* Objetos 3D de la interfaz (icons/3d): c lima, f rosado, m azul, igual que el color de cada quien */
+const UNICO3=new Set(['copa','fuego','curita']);
+const tono3=()=>{if(S.modo==='coach'&&S.esOwner&&S.me)return'c';const x=S.perfil?.sexo||ls.get('gf-tema',null);return x==='f'||x==='m'?x:'c'};
+const i3=k=>`<img class="i3" src="icons/3d/${k}-${UNICO3.has(k)?'c':tono3()}.webp" alt="" width="96" height="96" onerror="this.remove()">`;
 /* Animaciones 3D propias (ver ejercicios3d/LEEME.md): las tienen todos los de LISTA. Los demás siguen con su foto. */
 const anim3d=e=>e&&LISTA.has(e.id)?'ejercicios3d/'+e.id:null;
 const menosMov=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -757,19 +814,19 @@ function render(){
   $('#top').hidden=!top;
   const esC=S.modo==='coach'&&S.esOwner&&!!S.me;document.body.classList.toggle('coach',esC);aplicarTema(esC?null:(S.perfil?.sexo||ls.get('gf-tema',null)));$('#rol').hidden=!esC;
   $('#modoBtn').innerHTML=(S.esOwner&&S.listo?(S.modo==='coach'?`<button class="btn sm ghost" onclick="cambiarModo('cliente')">Entrenar yo</button>`:`<button class="btn sm ghost" onclick="cambiarModo('coach')">Panel del coach</button>`):'')+(S.me&&S.listo?`<button class="cta" onclick="abrirCuenta()" aria-label="Tu cuenta">${esc((S.perfil?.alias||S.meName||'?').slice(0,1).toUpperCase())}</button>`:'');
-  pintarNav(nav);
+  pintarNav(nav);estudio();
   if(S.tab==='ejercicios'&&!S.vista&&$('#libres'))listaLib('libres');
   if(S.vista==='chat'){const m=$('#msgs');if(m)m.scrollIntoView({block:'end'})}
   scrollTo(0,S.vista==='chat'?document.body.scrollHeight:y);tick();sincRecordatorios();
 }
 function pintarNav(show){$('#nav').hidden=!show;if(!show)return;
-  const t=S.modo==='coach'?[['clientes','Clientes',IC.gente],['pagos','Sesiones',IC.pago],['rutinas','Rutinas',IC.lista],['ejercicios','Ejercicios',IC.pesa],['mensajes','Mensajes',IC.chat]]:[['hoy','Hoy',IC.hoy],['ejercicios','Ejercicios',IC.pesa],['progreso','Progreso',IC.prog],['coach','Coach',IC.chat]];
+  const t=S.modo==='coach'?[['clientes','Clientes','gente'],['pagos','Sesiones','tarjeta'],['rutinas','Rutinas','lista'],['ejercicios','Ejercicios','mancuerna'],['mensajes','Mensajes','chat']]:[['hoy','Hoy','rayo'],['ejercicios','Ejercicios','mancuerna'],['progreso','Progreso','barras'],['coach','Coach','chat']];
   const visto=ls.get('gf-visto',{});
   const punto=k=>{if(k==='coach'){const u=S.perfil?.ultMsg;return u&&u.de!==S.me&&u.fecha>(visto[S.me]||0)}
     if(k==='mensajes')return S.clientes.some(c=>c.ultMsg&&c.ultMsg.de!==S.me&&c.ultMsg.fecha>(visto[c.id]||0));
     if(k==='hoy')return !!S.ses;if(k==='pagos')return S.clientes.some(c=>c.id!==S.me&&['pend','venc'].includes(estadoSes(c).k));return false};
   $('#navIn').classList.toggle('c5',t.length===5);
-  $('#navIn').innerHTML=t.map(([k,l,i])=>`<button onclick="irA('${k}')" ${S.tab===k?'aria-current="page"':''}>${i}${l}${punto(k)?'<span class="dot" aria-label="nuevo"></span>':''}</button>`).join('')}
+  $('#navIn').innerHTML=t.map(([k,l,i])=>`<button onclick="irA('${k}')" ${S.tab===k?'aria-current="page"':''}>${i3(i)}${l}${punto(k)?'<span class="dot" aria-label="nuevo"></span>':''}</button>`).join('')}
 function irA(t){S.tab=t;S.vista=null;render();scrollTo(0,0)}
 function vSinConfig(){return `<div class="stack" style="padding-top:40px"><h1>Falta conectar Firebase</h1><p class="small">Esta página todavía no tiene los datos de tu proyecto de Firebase. Pégalos en <b>FIREBASE_CONFIG</b> dentro de index.html.</p></div>`}
 /* Al salir se borra todo lo guardado en este teléfono (copia de la base de datos y entreno en curso),
@@ -1027,9 +1084,28 @@ function racha(){if(!S.hist.length)return 0;const sem=new Set(S.hist.map(h=>lune
 /* ================= Tarjetas con gráficos: semana, músculos, constancia y avance ================= */
 /* Figura 3D de la tarjeta principal (Hoy y ejercicio en curso) */
 const fig=n=>{const a=anim3d(info(n));return !a?'':menosMov()?`<img class="fig" src="${a}.webp?v=2" alt="">`:`<video class="fig" src="${a}.mp4?v=2" poster="${a}.webp?v=2" muted loop playsinline autoplay aria-hidden="true"></video>`};
+/* Estudio: recorta el muñeco de su fondo #1E222A y lo pone con luz y sombra propias. Si algo falla, queda el video normal. */
+const ESTUDIO={v:[],corre:false,ult:0};
+function estudio(){ESTUDIO.v=ESTUDIO.v.filter(k=>k.v.isConnected&&k.c.isConnected);
+  document.querySelectorAll('.pHero .fig,.pAct .fig,#ficha .en3d video').forEach(v=>{if(ESTUDIO.v.some(k=>k.v===v))return;if(v.nextElementSibling?.classList.contains('k3c'))v.nextElementSibling.remove();v.classList.remove('k3');
+    const c=document.createElement('canvas');c.className='k3c';c.width=c.height=360;c.setAttribute('aria-hidden','true');v.after(c);ESTUDIO.v.push({v,c,x:c.getContext('2d',{willReadFrequently:true}),t:-1})});
+  if(ESTUDIO.v.length&&!ESTUDIO.corre){ESTUDIO.corre=true;requestAnimationFrame(cuadroEstudio)}}
+function cuadroEstudio(t){ESTUDIO.v=ESTUDIO.v.filter(k=>k.v.isConnected&&k.c.isConnected);if(!ESTUDIO.v.length){ESTUDIO.corre=false;return}
+  requestAnimationFrame(cuadroEstudio);if(t-ESTUDIO.ult<38)return;ESTUDIO.ult=t;
+  for(const k of ESTUDIO.v)try{recortar(k)}catch(e){k.v.classList.remove('k3');k.c.remove()}}
+function recortar(k){const{v,c,x}=k,N=c.width,w=v.offsetWidth,h=v.offsetHeight,l=Math.min(w,h),b=v.getBoundingClientRect();if(!l||b.bottom<0||b.top>innerHeight)return;
+  let im=v;if(v.tagName==='VIDEO'&&v.readyState<2){if(!k.im){k.im=new Image();k.im.src=v.poster}im=k.im}
+  const foto=im.tagName==='IMG',m=foto?-2:v.currentTime;
+  if(k.l!==l+'|'+w){k.l=l+'|'+w;c.style.cssText=`width:${l}px;height:${l}px;left:${v.offsetLeft+(w-l)/2}px;top:${v.offsetTop+(h-l)/2}px`}
+  if(m===k.t||foto&&!(im.complete&&im.naturalWidth))return;
+  x.clearRect(0,0,N,N);x.drawImage(im,0,0,N,N);const d=x.getImageData(0,0,N,N),p=d.data;
+  for(let i=0;i<p.length;i+=4){const q=Math.abs(p[i]-30)+Math.abs(p[i+1]-34)+Math.abs(p[i+2]-42);p[i+3]=q<16?0:q>44?255:(q-16)*9.1}
+  x.putImageData(d,0,0);k.t=m;v.classList.add('k3')}
 const CAP=s=>s?s[0].toUpperCase()+s.slice(1):'';
-const llama=`<svg viewBox="0 0 28 34" aria-hidden="true"><path d="M15 1c1 6 11 10 11 20a12 12 0 0 1-24 0c0-6 4-8 5-13 3 1 4 3 4 6 3-3 4-8 4-13z" fill="#FF8A2B"/></svg>`;
-const sec=(t,b='')=>`<div class="pS"><h3>${t}</h3>${b}</div>`;
+const llama=()=>i3('fuego');
+const SEC3={'Ejercicios de hoy':'mancuerna','Ejercicios':'mancuerna','Otras rutinas':'lista','Ficha y rutinas':'lista','Tu constancia':'calendario','Constancia':'calendario','Agenda':'calendario','Tus medallas':'copa','Sus medallas':'copa','Medallas que ganaste':'copa','Medallas que ganó':'copa','Tu último récord':'copa','Donde más has subido':'barras','Donde más subiste':'barras','Donde más subió':'barras','Tu cuerpo':'bascula','Su cuerpo':'bascula','Evaluación':'lista','Su meta':'meta','Para atender hoy':'campana','Mis clientes':'gente','Compras por confirmar':'tarjeta','Quién está al día':'calendario','Para tu próximo mes':'rayo','Sugerencias que recibe':'rayo'};
+const sec=(t,b='')=>`<div class="pS"><h3>${SEC3[t]?i3(SEC3[t]):''}${t}</h3>${b}</div>`;
+const TILE3={entrenos:'mancuerna','semanas de racha':'fuego','por entreno':'rayo','récords':'copa','récord':'copa',minutos:'rayo',levantados:'pesa','semana con entreno':'calendario','semanas con entreno':'calendario'};
 const musDe=n=>info(n)?.mus||[];
 /* Cuerpo: frente y espalda. v = {músculo: 0 a 1} */
 const CU={base:'M50 25L55 26 56 33Q66 36 72 39 79 43 80 54L82 72 86 92 89 106Q91 113 87 116 83 115 82 107L77 90 71 73 69 62 67 82Q65 92 68 102 72 116 71 134L67 156Q70 170 66 186L63 203 68 209Q66 212 56 211L56 200Q54 186 56 172L55 156Q54 134 51 116L50 116Z',
@@ -1061,7 +1137,7 @@ function calor(H,suyo){const L=lunes(Date.now())-11*7*DIA,m={};H.forEach(h=>{con
 function verDiaCalor(k){const x=GR.calor?.[k];if(x)$('#calor-l').textContent=x.map(h=>`${fecha(h.fecha)}: ${h.titulo} · ${h.min} min · ${kg(h.volumen)} kg`).join(' — ')}
 
 function vHoy(){const H=S.hist,nom=(S.perfil?.alias||S.meName||'').split(' ')[0]||'atleta',rc=racha();
-  let h=`<div class="stack" style="padding-top:14px">${cab(esc(CAP(new Date().toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'short'}))),nom,rc?`<button class="pRa" onclick="irA('progreso')" aria-label="Racha de ${rc} semanas"><b class="num">${llama}${rc}</b>${rc===1?'semana':'semanas'}</button>`:'')}`;
+  let h=`<div class="stack" style="padding-top:14px">${cab(esc(CAP(new Date().toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'short'}))),nom,rc?`<button class="pRa" onclick="irA('progreso')" aria-label="Racha de ${rc} semanas"><b class="num">${llama()}${rc}</b>${rc===1?'semana':'semanas'}</button>`:'')}`;
   const s=sesDe(S.perfil,S.acceso),quedan=!S.esOwner&&s.comp&&s.rest>0&&!s.pend,pronto=planVigente(S.acceso)&&Math.ceil((S.acceso.pagoHasta-Date.now())/DIA)<=5;
   h+=tarjetaSaludo()+tarjetaReporte()+(pronto?tarjetaPlan():'');
   if(quedan)h+=`<button class="card" style="color:var(--fg);text-align:left;gap:10px" onclick="irA('coach')"><span class="row between" style="width:100%"><b>Sesiones con ${ENTRENA.corto}</b><span class="small">Te quedan <b style="color:var(--fg)">${s.rest} de ${s.tot}</b></span></span><span class="prog" style="width:100%;height:8px"><i style="width:${s.rest/s.tot*100}%"></i></span>${s.vence?`<span class="small">${venceTxt(s)}</span>`:''}${diasTxt(S.acceso)?`<span class="small">Tus días: <b style="color:var(--fg)">${diasTxt(S.acceso)}</b></span>`:''}</button>`;
@@ -1085,7 +1161,7 @@ function vHoy(){const H=S.hist,nom=(S.perfil?.alias||S.meName||'').split(' ')[0]
   h+=tarjetaPideResena()+tarjetaRetos()+tarjetaDolor();
   const otras=S.asig.filter(a=>a.id!==r?.id);
   h+=sec('Otras rutinas',`<button onclick="nuevaRutina('rutina')">+ Crear</button>`)+otras.map(a=>filaRutina(a,'asig','de Génesis')).join('')+S.rut.map(a=>filaRutina(a,'rut','tuya')).join('');
-  if(r&&!S.ses&&diaAbierto())h+=`<button class="btn ghost block" onclick="iniciar('libre')">Entrenamiento libre</button>`;
+  if(r&&!S.ses&&diaAbierto())h+=`<button class="btn ghost block" onclick="iniciar('libre')">${i3('pesa')}Entrenamiento libre</button>`;
   if(planVigente(S.acceso)&&!pronto)h+=tarjetaPlan();
   return h+'</div>'}
 function filaRutina(a,tipo,quien){const exs=a.ejercicios||[];
@@ -1413,7 +1489,7 @@ function abrirFicha(n,conAgregar){const e=info(n),f=$('#ficha');f.hidden=false;S
    ${conAgregar&&S.pick?`<button class="btn primary go" onclick="elegir(${J(n)})">Agregar ejercicio</button>`:''}
    ${!S.pick&&S.modo==='cliente'&&S.vista!=='ej'&&sesionesDe(S.hist,n).length?`<button class="btn primary block" onclick="cerrarFicha();abrirEj(${J(n)})">${IC.prog} Ver mi progreso en este ejercicio</button>`:''}
    <button class="btn ghost block" onclick="cerrarFicha()">Volver</button></div>`;
-  f.scrollTop=0;if(e)cargarPasos(e);if(ver3d)montar3d(n)}
+  f.scrollTop=0;estudio();if(e)cargarPasos(e);if(ver3d)montar3d(n)}
 function cerrarFicha(){const f=$('#ficha');f.hidden=true;f.innerHTML='';try{A3D?.destruir()}catch(e){}A3D=null}
 function abrirHoja(html){const s=$('#sheet');const ya=!s.hidden;s.hidden=false;s.innerHTML=`<div class="sheet-bg ${ya?'':'abre'}" onclick="if(event.target===this)cerrarHoja()"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
 function cerrarHoja(){cortar('ranking');const s=$('#sheet');s.hidden=true;s.innerHTML='';S.pick=null;S.asg=null;if(pendiente&&!enfocado()){pendiente=false;render()}}
@@ -1483,7 +1559,7 @@ function metaHTML(m,H,P,mia,comparte){const a=metaAvance(m,H,P),hoy=Date.now(),v
    ${pie?`<span class="small" ${a.listo?'style="color:var(--up);font-weight:700"':''}>${pie}</span>`:''}
    ${mia?(a.listo?`<button class="btn primary block" onclick="abrirMeta(true)">Poner otra meta</button>`:vencida?`<button class="btn ghost block" onclick="abrirMeta()">Ajustar mi meta</button>`:''):''}</section>`}
 function tarjetaMeta(){const f=S.perfil?.ficha;if(!f||S.esOwner)return'';
-  if(!f.meta)return sec('Tu meta')+`<button class="card" style="color:var(--fg);text-align:left;gap:6px" onclick="abrirMeta(true)"><b style="font-size:17px">Ponte una meta</b><span class="small">De peso, de fuerza o de constancia. La app mide tu avance y ${ENTRENA.corto} la ve para ajustar tu rutina.</span><b style="color:var(--accent)">Elegir mi meta</b></button>`;
+  if(!f.meta)return sec('Tu meta')+`<button class="card con3" style="color:var(--fg);text-align:left;gap:6px" onclick="abrirMeta(true)"><b style="font-size:17px">Ponte una meta</b><span class="small">De peso, de fuerza o de constancia. La app mide tu avance y ${ENTRENA.corto} la ve para ajustar tu rutina.</span><b style="color:var(--accent)">Elegir mi meta</b>${i3('meta')}</button>`;
   return sec('Tu meta',`<button onclick="abrirMeta()">Cambiar</button>`)+metaHTML(f.meta,S.hist,pesajes(S.med,S.evals),true)}
 /* Ejercicios con peso: los que ya hizo (con su máximo) y los de sus rutinas. */
 function ejMeta(){const m=new Map();ejerciciosHechos(S.hist).forEach(e=>{const x=Math.max(0,...sesionesDe(S.hist,e.nombre).map(p=>p.max));if(x>0)m.set(e.nombre,x)});
@@ -1703,7 +1779,7 @@ function progResumen(){const H=S.hist,n=S.per||12,w=porSemana(H,n),k=S.proVar||'
   if(!H.length)return `<div class="empty">Cuando guardes tu primer entrenamiento, aquí ves tu avance: peso levantado, constancia, músculos y récords.</div>`+tarjetaMeta();
   const U={volumen:['Peso','kg'],entrenos:['Entrenos','entrenos'],series:['Series','series']};
   let h=`<section class="card"><div class="chips">${Object.entries(U).map(([x,[l]])=>`<button class="chip" aria-pressed="${k===x}" onclick="S.proVar='${x}';render()">${l}</button>`).join('')}</div><div><span class="small">${k==='volumen'?'Has levantado':'Has completado'}</span><div class="pBig num">${kg(tot)}<i>${U[k][1]}</i></div>${con?`<span class="small">Unos ${kg(cerr.reduce((a,s)=>a+s[k],0)/con)} por semana entrenada</span>`:''}</div>${con?`${area(cerr.map(s=>s[k]),330,130,{cero:1})}<div class="row between small"><span>${fecha(cerr[0].ini)}</span><span>Semana del ${fecha(cerr.at(-1).ini)}</span></div>`:'<span class="small">La gráfica aparece cuando termine tu primera semana.</span>'}<div class="pSeg min">${[[4,'4 semanas'],[12,'12 semanas']].map(([x,l])=>`<button aria-pressed="${n===x}" onclick="S.per=${x};render()">${l}</button>`).join('')}</div></section>
-   <div class="grid2">${[[HP.length,'entrenos'],[racha(),'semanas de racha'],[HP.length?Math.round(suma(HP,'min')/HP.length)+'<span class="u"> min</span>':'—','por entreno'],[prs,'récords']].map(([a,b])=>`<div class="tile"><span class="big num">${a}</span><span class="tiny">${b}</span></div>`).join('')}</div>`;
+   <div class="grid2">${[[HP.length,'entrenos'],[racha(),'semanas de racha'],[HP.length?Math.round(suma(HP,'min')/HP.length)+'<span class="u"> min</span>':'—','por entreno'],[prs,'récords']].map(([a,b])=>`<div class="tile t3"><span class="big num">${a}</span><span class="tiny">${b}</span>${i3(TILE3[b])}</div>`).join('')}</div>`;
   h+=(mesesDe().length?`<button class="btn ghost block" onclick="verReporte()">Ver mi reporte del mes</button>`:'')+tarjetaMeta()+tarjetaMedallas()+sec('Tu constancia','<span>12 semanas</span>')+`<section class="card">${calor(H)}</section>`;
   const E=ejerciciosHechos(H).map(e=>({...e,P:sesionesDe(HP,e.nombre)})).filter(e=>e.P.length>1).sort((a,b)=>(b.P.at(-1).max/b.P[0].max)-(a.P.at(-1).max/a.P[0].max)).slice(0,5);
   if(E.length)h+=sec('Donde más has subido',`<button onclick="S.progTab='ejercicios';render()">Ver todos</button>`)+`<section class="card pEx">${E.map(e=>{const d=e.P.at(-1).max-e.P[0].max;return `<button onclick="abrirEj(${J(e.nombre)})"><span class="grow"><b class="t">${esc(e.nombre)}</b><span class="small num">${fmt(e.P[0].max)} a ${fmt(e.P.at(-1).max)} kg</span></span>${area(e.P.map(p=>p.max),74,36,{fijo:1})}<span class="r"><b class="num" ${d>0?'style="color:var(--up)"':''}>${d>0?'+':''}${fmt(d)}</b>kg</span></button>`}).join('')}</section>`;
@@ -1773,7 +1849,7 @@ function alternativas(n,z=zonasDolor()){const e=info(n);if(!e)return[];
   return (mismo.length?mismo:(CERCA[e.g]||[]).flatMap(g=>(LIB[g]||[]).filter(sirve))).sort((a,b)=>(EJ[a].eq===e.eq?0:1)-(EJ[b].eq===e.eq?0:1)||(EJ[a].mus[0]===e.mus[0]?0:1)-(EJ[b].mus[0]===e.mus[0]?0:1)).slice(0,8)}
 const zonasTxt=z=>Object.entries(z).sort((a,b)=>b[1]-a[1]).map(([m,v])=>`${m} (${INTENS[v].toLowerCase()})`).join(', ');
 function tarjetaDolor(){const d=dolorDe(S.perfil);
-  if(!d)return `<button class="btn ghost block" onclick="abrirDolor()">¿Te duele algo? Márcalo en el mapa</button>`;
+  if(!d)return `<button class="btn ghost block" onclick="abrirDolor()">${i3('curita')}¿Te duele algo? Márcalo en el mapa</button>`;
   return `<section class="card line" style="border-color:var(--warn)"><div class="row between"><b>Te duele</b><span class="small">${hace(d.fecha)}</span></div><span class="small" style="color:var(--fg)">${esc(zonasTxt(d.z))}</span>${d.nota?`<span class="small">«${esc(d.nota)}»</span>`:''}
    <span class="small">En tus entrenos marcamos los ejercicios que cargan esa zona y te damos alternativas. Génesis también lo ve.</span><button class="btn sm ghost" style="align-self:flex-start" onclick="abrirDolor()">Actualizar</button></section>`}
 function abrirDolor(){S.dolorDraft={...zonasDolor()};S.dolorNota=dolorDe(S.perfil)?.nota||'';S.vista='dolor';render();scrollTo(0,0)}
@@ -1915,7 +1991,7 @@ async function soltarAvisos(){clearTimeout(recT);try{await caches.delete('gf-dat
   try{const s=await(await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();if(s)await Promise.race([s.unsubscribe(),new Promise(r=>setTimeout(r,1500))])}catch(e){}}
 function tarjetaRecordatorio(){if(S.esOwner||!conHoras(S.acceso)||!hastaRec(S.perfil,S.acceso)||ls.get('gf-rec-no',false)||!LLAVE_AVISOS)return'';
   const instalar=esIOS&&!instalada();if(!instalar&&(!puedePush()||Notification.permission!=='default'))return'';
-  return `<section class="card"><div class="row" style="align-items:flex-start"><span class="camp">${IC.camp}</span><div class="grow"><b style="font-size:17px">Recordatorio en este teléfono</b><div class="small">${instalar?'Para recibir el aviso en tu iPhone, agrega Genefit a tu pantalla de inicio: toca <b>Compartir</b> y luego <b>«Agregar a pantalla de inicio»</b>. El correo te llega siempre.':'Te avisamos por correo antes de cada sesión. También te puede llegar como aviso a este teléfono, aunque tengas Genefit cerrada.'}</div></div><button class="iconbtn" onclick="ls.set('gf-rec-no',true);render()" aria-label="No mostrar más">${IC.x}</button></div>${instalar?'':`<button class="btn primary block" onclick="activarRecordatorio()">Recibirlo también aquí</button>`}</section>`}
+  return `<section class="card"><div class="row" style="align-items:flex-start"><span class="camp">${i3('campana')}</span><div class="grow"><b style="font-size:17px">Recordatorio en este teléfono</b><div class="small">${instalar?'Para recibir el aviso en tu iPhone, agrega Genefit a tu pantalla de inicio: toca <b>Compartir</b> y luego <b>«Agregar a pantalla de inicio»</b>. El correo te llega siempre.':'Te avisamos por correo antes de cada sesión. También te puede llegar como aviso a este teléfono, aunque tengas Genefit cerrada.'}</div></div><button class="iconbtn" onclick="ls.set('gf-rec-no',true);render()" aria-label="No mostrar más">${IC.x}</button></div>${instalar?'':`<button class="btn primary block" onclick="activarRecordatorio()">Recibirlo también aquí</button>`}</section>`}
 function filaRecordatorio(){if(!conHoras(S.acceso))return'';const tel=puedePush()&&Notification.permission==='granted';
   return `<div class="row between" style="padding:4px 2px 8px"><div class="grow"><b>Recordatorios de entreno</b><div class="small">${tel?'Te llegan por correo y a este teléfono':'Te llegan por correo'} antes de cada sesión</div></div></div>${!tel&&puedePush()&&Notification.permission==='default'?`<button class="btn ghost block" onclick="activarRecordatorio()">Recibirlos también en este teléfono</button>`:''}`}
 
@@ -1965,7 +2041,7 @@ function vReporte(){const det=S.repDe==='det'&&S.det,H=det?S.det.hist:S.hist,T=m
   h+=`<div class="row between">${mueve(-1,'Mes anterior',IC.back)}<div style="text-align:center"><b style="font-size:18px;display:block">${rangoMes(p)}</b><span class="small">${este?'En curso':`Mes ${i+1}`}</span></div>${mueve(1,'Mes siguiente',`<span style="display:flex;transform:scaleX(-1)">${IC.back}</span>`)}</div>`;
   if(!r.n)return h+`<div class="empty">${este?(det?'Todavía no entrena este mes.':'Este mes todavía no entrenas. Tu primer entreno aparece aquí.'):'No hay entrenos en este mes.'}</div></div>`;
   h+=`<section class="card"><div><span class="small">${este?(det?'Lleva':'Llevas'):(det?'Completó':'Completaste')}</span><div class="pBig num" style="color:var(--accent)">${r.n}<i>${r.n===1?'entreno':'entrenos'}</i></div>${r.pn&&r.n>r.pn?`<span class="dl up">${IC.mas2}${r.n-r.pn} más que el mes anterior</span>`:''}</div>${este?`<span class="small">La evaluación completa sale el ${fechaLarga(p.b)}.</span>`:det?'':`<p style="margin:0;line-height:1.5">${r.cierre}</p>`}</section>
-   <div class="grid2">${[[kg(r.min),'minutos'],[kg(r.kg)+'<span class="u"> kg</span>','levantados'],[r.sem,r.sem===1?'semana con entreno':'semanas con entreno'],[r.pr,r.pr===1?'récord':'récords']].map(([a,b])=>`<div class="tile"><span class="big num">${a}</span><span class="tiny">${b}</span></div>`).join('')}</div>`;
+   <div class="grid2">${[[kg(r.min),'minutos'],[kg(r.kg)+'<span class="u"> kg</span>','levantados'],[r.sem,r.sem===1?'semana con entreno':'semanas con entreno'],[r.pr,r.pr===1?'récord':'récords']].map(([a,b])=>`<div class="tile t3"><span class="big num">${a}</span><span class="tiny">${b}</span>${i3(TILE3[b])}</div>`).join('')}</div>`;
   if(r.ev.length)h+=sec('Evaluación')+`<section class="card">${r.ev.map(([t,x])=>`<div><b>${t}</b><div class="small" style="line-height:1.5">${esc(x)}</div></div>`).join('')}</section>`;
   if(r.sube.length)h+=sec(det?'Donde más subió':'Donde más subiste')+`<section class="card pEx">${r.sube.slice(0,5).map(([n,a,b])=>`<button onclick="abrirEj(${J(n)}${det?",'det'":''})"><span class="grow"><b class="t">${esc(n)}</b><span class="small num">de ${fmt(a)} a ${fmt(b)} kg</span></span><span class="r"><b class="num" style="color:var(--up)">+${fmt(b-a)}</b>kg</span></button>`).join('')}</section>`;
   if(r.mus.length){const mx=r.mus[0][1];h+=sec('Músculos trabajados')+`<section class="card"><div class="pMus">${cuerpo(Object.fromEntries(r.mus.map(([k,n])=>[k,n/mx])))}<div class="l">${r.mus.slice(0,5).map(([k,n])=>`<div>${esc(CAP(k))}<span class="num">${Math.round(n)}</span><u><i style="width:${n/mx*100}%"></i></u></div>`).join('')}</div></div></section>`}

@@ -3,8 +3,9 @@
      si no hay señal, se usa la copia guardada.
    - Librerías, letras y fotos de ejercicios se guardan la primera vez.
    - Los datos de Firebase NO pasan por aquí: Firebase tiene su propio modo sin señal. */
-const VERSION = 'gf-v38';
+const VERSION = 'gf-v39';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './pasos.json', './reporte-pdf.js', './icons/icon-192.png', './icons/icon-512.png', './icons/genesis-retrato.jpg', './icons/genesis-afiche.jpg',
+  ...['rayo', 'mancuerna', 'barras', 'chat', 'gente', 'tarjeta', 'lista', 'pesa', 'meta', 'calendario', 'campana', 'bascula'].flatMap(k => ['c', 'f', 'm'].map(t => `./icons/3d/${k}-${t}.webp`)), ...['copa', 'fuego', 'curita'].map(k => `./icons/3d/${k}-c.webp`),
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'];
