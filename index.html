@@ -252,7 +252,6 @@ body.tema-f{--accent:#FF6EB4;--ok-bg:#331020;--ok-line:#6E2249;--ok-fg:#EBB0CC;-
 .fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:15;min-height:56px;padding:0 20px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #toast{width:max-content;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--fg);color:var(--ink);padding:12px 16px;border-radius:12px;font-weight:600;font-size:15px;max-width:min(92vw,520px);text-align:center}
 #sheet:not([hidden])~#toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
-#nav .in.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .cargando{padding:60px 0;text-align:center;color:var(--muted)}
 .auth{max-width:420px;margin:0 auto}
 .err{color:var(--danger);font-size:14px;min-height:1em}
@@ -316,7 +315,7 @@ h2{font-weight:800;font-size:24px}
 .ses-top .prog{height:8px}
 #libres .pick{padding:8px 4px}#libres .mini{width:68px;height:68px;border-radius:14px}
 #libres .eyebrow{font:800 20px var(--num);letter-spacing:0;text-transform:none;color:var(--fg);margin-top:16px!important}
-.pGen{position:relative;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#17191d}.pGen .cu{position:relative}.pGen .ph{height:320px;background:linear-gradient(180deg,transparent 45%,rgba(11,13,16,.92) 100%),url(genesis-retrato.jpg) 50% 4%/cover}.pGen .tx{position:absolute;left:18px;right:18px;bottom:var(--ab,18px)}.pGen .tx h1{font-size:30px}.pGen .tx p{margin:0;font-size:15px;color:#E2E5E9;font-weight:600}.pGen .ab{padding:14px 18px 18px;display:flex;flex-wrap:wrap;gap:8px}
+.pGen{position:relative;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#17191d}.pGen .cu{position:relative}.pGen .ph{height:320px;background:linear-gradient(180deg,transparent 45%,rgba(11,13,16,.92) 100%),url(icons/genesis-retrato.jpg) 50% 4%/cover}.pGen .tx{position:absolute;left:18px;right:18px;bottom:var(--ab,18px)}.pGen .tx h1{font-size:30px}.pGen .tx p{margin:0;font-size:15px;color:#E2E5E9;font-weight:600}.pGen .ab{padding:14px 18px 18px;display:flex;flex-wrap:wrap;gap:8px}
 .pK{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pK button{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:14px;text-align:left;color:var(--fg);font-size:14px;line-height:1.3;color:var(--muted)}.pK b{display:block;font:800 34px/1.05 var(--num);color:var(--fg);margin-bottom:4px}.pK b i{font:600 16px var(--body);color:var(--muted)}.pK u{display:block;height:6px;border-radius:3px;background:var(--raise);margin-top:10px;overflow:hidden}.pK u i{display:block;height:100%;background:var(--accent)}
 .pRow{display:flex;align-items:center;gap:12px;background:none;border:0;border-top:1px solid var(--line);padding:12px 0;text-align:left;width:100%;color:var(--fg)}.pRow:first-of-type{border-top:0}.pRow small{display:block;font-size:14px;color:var(--muted);line-height:1.35}.pRow em{font-style:normal;color:var(--warn);font-weight:600}
 .pCli{gap:12px!important;text-align:left;color:var(--fg);width:100%}.pCli .pD b{font-size:18px}.pCli .pD>*{font-size:13px}
@@ -731,8 +730,8 @@ function render(){
   else if(bloqueadoHuella()){html=vHuella();nav=false;top=false}
   else if(S.sinCoach&&S.modo!=='coach'&&!ls.get('gf-soycliente',false)){html=vConfigCoach();nav=false}
   else if(S.modo==='cliente'&&!S.esOwner&&S.acceso===undefined){html='<div class="esq"><span>Cargando tu plan…</span><i style="height:56px;width:62%"></i><i style="height:300px"></i><i style="height:150px"></i></div>';nav=false}
-  else if(S.modo==='cliente'&&!S.esOwner&&S.perfil&&!S.perfil.ficha&&!S.acceso?.bloqueado&&!preciosPrimero()){html=vFicha();nav=false}
-  else if(S.modo==='cliente'&&restringido()&&!abiertoVencido()){html=vBloqueado();nav=restringido()==='vencido'}
+  else if(S.modo==='cliente'&&!S.esOwner&&S.perfil&&!S.perfil.ficha&&!S.acceso?.bloqueado){html=vFicha();nav=false}
+  else if(S.modo==='cliente'&&restringido()&&!abiertoSinPagar()){html=vBloqueado();nav=sinPagar()}
   else if(S.vista==='sesion'&&S.ses){html=vSesion();nav=false;top=false}
   else if(S.vista==='editor'&&S.draft){html=vEditor();nav=false;top=false}
   else if(S.vista==='ej'&&S.ejSel){html=vEjercicio();nav=false;top=false}
@@ -761,12 +760,12 @@ function render(){
   scrollTo(0,S.vista==='chat'?document.body.scrollHeight:y);tick();sincRecordatorios();
 }
 function pintarNav(show){$('#nav').hidden=!show;if(!show)return;
-  const t=S.modo==='coach'?[['clientes','Clientes',IC.gente],['pagos','Sesiones',IC.pago],['rutinas','Rutinas',IC.lista],['ejercicios','Ejercicios',IC.pesa],['mensajes','Mensajes',IC.chat]]:[['hoy','Hoy',IC.hoy],...(restringido()?[]:[['ejercicios','Ejercicios',IC.pesa]]),['progreso','Progreso',IC.prog],['coach','Coach',IC.chat]];
+  const t=S.modo==='coach'?[['clientes','Clientes',IC.gente],['pagos','Sesiones',IC.pago],['rutinas','Rutinas',IC.lista],['ejercicios','Ejercicios',IC.pesa],['mensajes','Mensajes',IC.chat]]:[['hoy','Hoy',IC.hoy],['ejercicios','Ejercicios',IC.pesa],['progreso','Progreso',IC.prog],['coach','Coach',IC.chat]];
   const visto=ls.get('gf-visto',{});
   const punto=k=>{if(k==='coach'){const u=S.perfil?.ultMsg;return u&&u.de!==S.me&&u.fecha>(visto[S.me]||0)}
     if(k==='mensajes')return S.clientes.some(c=>c.ultMsg&&c.ultMsg.de!==S.me&&c.ultMsg.fecha>(visto[c.id]||0));
     if(k==='hoy')return !!S.ses;if(k==='pagos')return S.clientes.some(c=>c.id!==S.me&&['pend','venc'].includes(estadoSes(c).k));return false};
-  $('#navIn').classList.toggle('c5',t.length===5);$('#navIn').classList.toggle('c3',t.length===3);
+  $('#navIn').classList.toggle('c5',t.length===5);
   $('#navIn').innerHTML=t.map(([k,l,i])=>`<button onclick="irA('${k}')" ${S.tab===k?'aria-current="page"':''}>${i}${l}${punto(k)?'<span class="dot" aria-label="nuevo"></span>':''}</button>`).join('')}
 function irA(t){S.tab=t;S.vista=null;render();scrollTo(0,0)}
 function vSinConfig(){return `<div class="stack" style="padding-top:40px"><h1>Falta conectar Firebase</h1><p class="small">Esta página todavía no tiene los datos de tu proyecto de Firebase. Pégalos en <b>FIREBASE_CONFIG</b> dentro de index.html.</p></div>`}
@@ -942,7 +941,8 @@ function vFicha(){if(!S.fichaD)fichaInicio();const D=S.fichaD,ed=!!S.perfil?.fic
    <textarea class="input" id="les-nota" maxlength="300" placeholder="Cuál, cuándo pasó y si todavía te duele" oninput="S.fichaD.lesNota=this.value" ${nota('les')?'hidden':''}>${esc(D.lesNota)}</textarea></div>
   <label class="row" style="align-items:flex-start;gap:10px;font-size:14px;line-height:1.45"><input type="checkbox" id="f-acepto" ${D.acepto?'checked':''} onchange="S.fichaD.acepto=this.checked" style="width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--accent)"><span>Autorizo a ${ENTRENA.corto} a ver estos datos de salud para planear mi entrenamiento, y acepto la <button type="button" class="link" style="padding:0;display:inline;color:var(--accent);text-decoration:underline" onclick="verPolitica()">política de privacidad</button>.</span></label>
   <div class="err" id="f-err" role="alert"></div>
-  <button class="btn primary go" id="f-btn">${ed?'Guardar cambios':'Listo, empezar'}</button>
+  <button class="btn primary go" id="f-btn">${ed?'Guardar cambios':faltaElegir()?'Guardar y ver los planes':'Listo, empezar'}</button>
+  ${!ed&&faltaElegir()?'<p class="small" style="text-align:center">Llenar tus datos no tiene costo. <a class="link" href="precios/" target="_blank" rel="noopener">Ver planes y precios</a></p>':''}
   ${ed?`<button type="button" class="btn ghost block" onclick="S.editFicha=false;S.fichaD=null;render();scrollTo(0,0)">Cancelar</button>`:''}</form>`}
 async function guardarFicha(ev){ev.preventDefault();const D=S.fichaD,er=$('#f-err'),b=$('#f-btn');er.textContent='';
   const edad=parseInt(D.edad,10);
@@ -2301,7 +2301,7 @@ function vCoach(){
   marcarVisto(S.me);const nom=S.coachNombre||'Génesis';
   return `<div class="stack" style="padding-top:12px">${gen('Tu entrenadora · '+ENTRENA.titulo,esc(S.coachNombre||ENTRENA.nombre),esp())}
    ${S.asig.length&&!restringido()?`<section class="card"><b>Rutinas que te asignó</b>${S.asig.map(a=>`<div class="list-row"><div class="grow"><b>${esc(a.nombre)}</b><div class="small">${(a.ejercicios||[]).length} ejercicios${a.dias?.length?' · '+a.dias.map(d=>NOMDIA[d]).join(', '):''}</div></div>${S.ses?'':estadoRut(a).ok?`<button class="btn sm primary" onclick="iniciar('asig',${J(a.id)})">Empezar</button>`:`<span class="pill nada">${CAP(estadoRut(a).cu.replace('el ',''))}</span>`}</div>`).join('')}</section>`:''}
-   ${tarjetaResena()}${tarjetaSesiones()}${tarjetaRetos()}
+   ${tarjetaResena()}${tarjetaSesiones()}${restringido()==='sinplan'?'':tarjetaRetos()}
    <section class="card"><b>Mensajes</b>${hiloHTML(S.msgs)}${cajaMsg(S.me)}</section></div>`}
 
 /* Resumen que la app del cliente calcula al guardar un entreno, para que el coach vea tendencias
@@ -2486,11 +2486,12 @@ function restringido(){if(S.esOwner||S.acceso===undefined)return null;const a=S.
   if(!S.perfil)return null;
   if(!tieneAcceso(a,S.perfil))return a?.pagoHasta||sesDe(S.perfil,a).comp?'vencido':'sinplan';
   return null}
-// Con el plan vencido no se entrena, pero el cliente sigue viendo lo suyo: progreso, historial, chat, su ficha y el entreno que dejó a medias.
-function abiertoVencido(){if(restringido()!=='vencido')return false;
-  return S.vista==='sesion'?!!S.ses:S.vista==='ej'?!!S.ejSel:!S.vista&&(!!S.editFicha||['progreso','coach'].includes(S.tab))}
-// Quien aún no tiene plan ve primero los precios; la ficha de salud se pide después de elegir.
-const preciosPrimero=()=>restringido()==='sinplan'&&!sesDe(S.perfil,S.acceso).pend;
+// Sin pagar (nunca compró o se le venció) no se entrena, pero la app se puede recorrer: ejercicios, progreso, chat, su ficha y el entreno que dejó a medias.
+const sinPagar=()=>['sinplan','vencido'].includes(restringido());
+function abiertoSinPagar(){if(!sinPagar())return false;
+  return S.vista==='sesion'?!!S.ses:S.vista==='ej'?!!S.ejSel:S.vista?['medallas','dolor'].includes(S.vista):!!S.editFicha||['ejercicios','progreso','coach'].includes(S.tab)}
+// La ficha se llena apenas se crea la cuenta, sin haber pagado; después se eligen los planes.
+const faltaElegir=()=>restringido()==='sinplan'&&!sesDe(S.perfil,S.acceso).pend;
 const planVigente=a=>!!(a?.pagoHasta&&a.pagoHasta>=Date.now());
 function tarjetaPlan(){const a=S.acceso;if(S.esOwner||!S.perfil||!planVigente(a))return'';
   const d=Math.ceil((a.pagoHasta-Date.now())/DIA),pronto=d<=5,pend=sesDe(S.perfil,a).pend;
@@ -2515,12 +2516,13 @@ function rutinasCerradas(s){if(!S.asig.length)return'';
    ${s.pend?`<span class="small">Se abre cuando ${ENTRENA.corto} confirme tu pago.</span>`:`<span class="small">Para empezarla necesitas sesiones o un plan al día.</span><button class="btn primary go" onclick="abrirCompra('')">Comprar para empezar</button>`}
    ${S.asig.map(a=>`<details><summary style="font-weight:700;cursor:pointer;padding:6px 0">${esc(a.nombre)} · ${(a.ejercicios||[]).length} ejercicios</summary>${(a.ejercicios||[]).map(e=>`<div class="list-row">${mini(e.nombre,'mini s44')}<span class="grow">${esc(e.nombre)}</span><span class="small">${+e.series||1} series</span></div>`).join('')}</details>`).join('')}</section>`}
 function vElegirPlan(r){const a=S.acceso||{},nom=ENTRENA.corto,s=sesDe(S.perfil,a);
-  const motivo=r==='vencido'?(s.vencio>Math.max(a.pagoHasta||0,s.ult?.t||0)?`Tu paquete de sesiones venció el ${fechaLarga(s.vencio)}.`:a.pagoHasta?`Tu plan venció el ${fechaLarga(a.pagoHasta)}.`:'Se te acabaron las sesiones.')+' Elige cómo seguir. Tu historial y tu progreso siguen guardados en «Progreso».':`Para empezar a entrenar, elige tu plan. Cuando ${nom} confirme el pago, se abren tus rutinas.${S.perfil?.ficha?'':' Después llenas una ficha corta para que las arme a tu medida.'}`;
+  const motivo=r==='vencido'?(s.vencio>Math.max(a.pagoHasta||0,s.ult?.t||0)?`Tu paquete de sesiones venció el ${fechaLarga(s.vencio)}.`:a.pagoHasta?`Tu plan venció el ${fechaLarga(a.pagoHasta)}.`:'Se te acabaron las sesiones.')+' Elige cómo seguir. Tu historial y tu progreso siguen guardados en «Progreso».':`Para empezar a entrenar, elige tu plan. Cuando ${nom} confirme el pago, se abren tus rutinas. Mientras tanto puedes ver los ejercicios, completar tus datos y escribirle.`;
   let h=`<div class="stack" style="padding-top:14px">${rutinasCerradas(s)}${gen(r==='vencido'?'Renueva tu plan':'Elige tu plan','Entrena con '+nom,esp())}
    <p class="small" style="font-size:15px">${motivo}</p>${S.ses&&r==='vencido'?`<button class="btn primary go" onclick="abrirSesion()">${IC.play} Terminar mi entreno en curso</button>`:''}`;
   if(s.pend)h+=`<section class="card line" style="border-color:var(--gold);background:var(--gold-bg)"><b>${queCompra(s.pend)} · ${estadoCompra(s.pend)}</b><span class="small" style="color:var(--fg)">${esc(METODOS[s.pend.m]||'')} · ${fechaHora(s.pend.t)}<br>Te avisamos aquí cuando ${nom} lo confirme.</span>${btnCancelar(s.pend)}</section>`;
   else{h+=`<section class="card line"><div class="row between" style="align-items:baseline"><b style="font-size:18px">Sesiones con ${nom}</b><span style="white-space:nowrap"><b class="num" style="font-size:22px">${colones(PRECIO_SESION)}</b><span class="small"> c/u</span></span></div><span class="small">Entrenamientos presenciales. Compras de ${SES_MIN} a ${SES_MAX}, por un mes o una quincena, y entrenas los días que te programe.</span><button class="btn primary" onclick="abrirCompra('')">Comprar sesiones</button></section>`;
     h+=Object.entries(PLANES).map(([k,pl])=>`<section class="card line"><div class="row between" style="align-items:baseline"><b style="font-size:18px">${pl.n}</b><span style="white-space:nowrap"><b class="num" style="font-size:22px">${colones(pl.p)}</b><span class="small"> /mes</span></span></div><span class="small">${pl.d}</span><button class="btn primary" onclick="abrirCompra('${k}')">Elegir ${pl.n}</button></section>`).join('')}
+  if(r==='sinplan')h+=tarjetaMeta();
   h+=`<section class="card"><b>¿Dudas? Escríbele a ${nom}</b>${hiloHTML(S.msgs)}${cajaMsg(S.me)}</section>`;
   return h+'</div>'}
 function unMesDespues(t){const d=new Date(t),dia=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);

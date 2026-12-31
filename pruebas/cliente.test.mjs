@@ -1,4 +1,4 @@
-// Recorrido de un cliente exigente: precios primero, compra que se cancela, lesión en la ficha,
+// Recorrido de un cliente exigente: ficha al crear la cuenta, precios, compra que se cancela, lesión en la ficha,
 // entreno sin señal, récord por error, búsqueda y plan vencido. Se corre con:  bash pruebas/correr.sh
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -33,16 +33,27 @@ try {
   const K = await nueva('laura');
   igual('Enlace a precios en la entrada', await K.getByRole('link', { name: 'Ver planes y precios' }).getAttribute('href'), 'precios/');
   await cuenta(K, 'Laura', 'laura@genefit.test');
-  // Precios antes de los datos de salud
-  await ver(K, 'Elegir Rutina'); igual('Orden de los planes', (await K.locator('#view section .btn').allInnerTexts()).slice(0, 3), ['Comprar sesiones', 'Elegir Evaluación más rutina', 'Elegir Rutina']); igual('Ficha antes de los precios', await K.locator('#f-edad').count(), 0); await foto(K, '1-precios');
-  await K.getByRole('button', { name: 'Elegir Rutina', exact: true }).click(); await ver(K, 'Comprar plan'); await K.click('#cp-ok');
-  // Ahora sí la ficha, con borrador
+  // La ficha sale apenas se crea la cuenta, sin pagar, y guarda un borrador
+  await K.locator('#f-edad').waitFor(); igual('Planes antes de la ficha', await K.getByRole('button', { name: 'Elegir Rutina', exact: true }).count(), 0); await foto(K, '0-ficha');
   await K.fill('#f-edad', '34'); await K.locator('[data-v="Principiante"]').click(); await K.locator('[data-f="les"][data-v="Rodilla"]').click();
   await K.reload(); await K.locator('#f-edad').waitFor();
   igual('Borrador de la ficha', await K.evaluate(() => [S.fichaD.edad, S.fichaD.nivel, S.fichaD.les]), ['34', 'Principiante', ['Rodilla']]);
   await K.locator('[data-v="Nunca he entrenado"]').click(); await K.locator('[data-f="exp"][data-v="Ninguna"]').click(); await K.locator('[data-f="pat"][data-v="Presión alta"]').click(); await K.check('#f-acepto'); await K.click('#f-btn');
+  // Después los precios, y sin haber pagado puede corregir su ficha
+  await ver(K, 'Génesis ya puede ver tu ficha'); await K.waitForTimeout(500);
+  await C.waitForFunction(() => S.clientes.find(x => x.alias === 'Laura')?.ficha?.edad === 34);
+  await K.evaluate(() => abrirCuenta()); await K.getByRole('button', { name: 'Actualizar mi ficha' }).click(); await K.fill('#f-edad', '35'); await K.click('#f-btn');
+  await C.waitForFunction(() => S.clientes.find(x => x.alias === 'Laura')?.ficha?.edad === 35);
+  await ver(K, 'Elegir Rutina'); igual('Orden de los planes', (await K.locator('#view section .btn').allInnerTexts()).slice(0, 3), ['Comprar sesiones', 'Elegir Evaluación más rutina', 'Elegir Rutina']); igual('Ficha ya llena', await K.locator('#f-edad').count(), 0); await K.waitForTimeout(900); await foto(K, '1-precios');
+  // Sin pagar recorre toda la app, pero no entrena
+  igual('Pestañas sin pagar', await K.locator('#nav button').allInnerTexts(), ['Hoy', 'Ejercicios', 'Progreso', 'Coach']);
+  await K.locator('#nav button', { hasText: 'Ejercicios' }).click(); await K.locator('#libres .pick').first().click(); await K.locator('#ficha .ficha-body').waitFor(); await foto(K, '1b-ejercicio-sin-pagar'); await K.evaluate(() => cerrarFicha()); await foto(K, '1c-ejercicios-sin-pagar');
+  await K.locator('#nav button', { hasText: 'Progreso' }).click(); await ver(K, 'Tu progreso'); await K.waitForTimeout(900); await foto(K, '1d-progreso-sin-pagar'); await K.locator('#view').getByRole('tab', { name: 'Cuerpo' }).click(); await ver(K, 'Mi ficha');
+  await K.locator('#nav button', { hasText: 'Coach' }).click(); await ver(K, 'Mensajes'); await K.waitForTimeout(900); await foto(K, '1e-coach-sin-pagar');
+  for (const t of ['hoy', 'ejercicios', 'progreso', 'coach']) { await K.evaluate(t => irA(t), t); igual('Botones de entrenar sin pagar en ' + t, await K.locator('#view').getByRole('button', { name: /^(Empezar|Entrenamiento libre|\+ Crear)/ }).count(), 0); }
+  await K.evaluate(() => iniciar('libre')); igual('Entrena sin pagar', await K.evaluate(() => !!S.ses), false); await K.evaluate(() => irA('hoy'));
+  await K.getByRole('button', { name: 'Elegir Rutina', exact: true }).click(); await ver(K, 'Comprar plan'); await K.click('#cp-ok');
   // Cancelar la compra y comprar otra vez
-  await ver(K, 'Génesis ya puede ver tu ficha'); await K.waitForTimeout(500); // al terminar de guardar la ficha la pantalla se vuelve a dibujar
   await K.getByRole('button', { name: 'Cancelar esta compra' }).click(); await foto(K, '2-cancelar');
   await K.getByRole('button', { name: 'Toca otra vez para cancelarla' }).click(); await ver(K, 'Compra cancelada');
   await C.waitForFunction(() => { const c = S.clientes.find(x => x.alias === 'Laura'); return c && !sesCli(c).pend && c.ultMsg?.texto.startsWith('Cancelé mi compra'); });
@@ -102,7 +113,7 @@ try {
   await K.evaluate(() => { S.acceso = { ...S.acceso, extra: Date.now() }; iniciar('asig', S.asig[0].id); }); await vence(-864e5); await K.waitForFunction(() => restringido() === 'vencido');
   await ver(K, 'Agregar serie'); await K.evaluate(() => minimizar()); await ver(K, 'Terminar mi entreno en curso');
   await K.evaluate(() => { S.ses = null; guardarSes(); render(); });
-  igual('Pestañas con plan vencido', await K.locator('#nav button').allInnerTexts(), ['Hoy', 'Progreso', 'Coach']); await foto(K, '10-vencido');
+  igual('Pestañas con plan vencido', await K.locator('#nav button').allInnerTexts(), ['Hoy', 'Ejercicios', 'Progreso', 'Coach']); await foto(K, '10-vencido');
   await K.locator('#nav button', { hasText: 'Progreso' }).click(); await ver(K, 'Récords personales'); await foto(K, '11-vencido-progreso');
   await K.evaluate(() => { S.acceso = { ...S.acceso, extra: Date.now() }; iniciar('asig', S.asig[0].id); }); igual('Entrena sin plan', await K.evaluate(() => !!S.ses), false);
   await K.locator('#nav button', { hasText: 'Coach' }).click(); await ver(K, 'Mensajes'); if (await K.getByRole('button', { name: 'Empezar' }).count()) mal.push('Coach deja empezar con plan vencido');

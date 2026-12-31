@@ -30,7 +30,7 @@ const boton = (p, name, exact = true) => p.getByRole('button', { name, exact });
 try {
   const C = await nueva('coach'); await cuenta(C, 'Génesis', 'coach@genefit.test'); await C.getByText('Soy el coach').click(); await ver(C, 'Mis clientes');
   await C.evaluate(() => cargarEjemplos());
-  const K = await nueva('laura'); await cuenta(K, 'Laura', 'laura@genefit.test'); await ver(K, 'Elegir Rutina');
+  const K = await nueva('laura'); await cuenta(K, 'Laura', 'laura@genefit.test'); await K.locator('#f-edad').waitFor();
   await C.waitForFunction(() => { window.L = S.clientes.find(x => x.alias === 'Laura')?.id; return !!L; });
   await C.evaluate(() => S.db.doc('acceso/' + L).set({ sesAprob: { p: { c: 8, t: Date.now(), f: Date.now(), v: Date.now() + 20 * 864e5 } } }));
   await K.evaluate(() => { ls.set('gf-saludo-' + S.me, true); return S.db.doc(BASE()).update({ ficha: { edad: 30, fecha: Date.now(), tiempo: '1 a 3 años', nivel: 'Intermedio', exp: ['Ninguna'], pat: ['Ninguna'], les: ['Ninguna'] } }); });
