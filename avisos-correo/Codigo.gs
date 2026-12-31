@@ -16,7 +16,7 @@ const AVISOS = {
 const MAX_DIA = 60;
 
 function doPost(e) {
-  try { avisar(JSON.parse(e.postData.contents)); } catch (err) { console.warn(String(err)); }
+  try { const d = JSON.parse(e.postData.contents); if (d.tipo === 'horario') programar(d); else avisar(d); } catch (err) { console.warn(String(err)); }
   return ContentService.createTextOutput('ok'); // siempre igual: no le cuenta nada a quien pregunte
 }
 
@@ -40,18 +40,18 @@ function avisar(d) {
   } finally { candado.releaseLock(); }
 }
 
-function uidDe(sesion) {
+function uidDe(sesion) { const j = datosDe(sesion); return String(j.user_id || j.sub || ''); }
+function datosDe(sesion) {
   const p = sesion.split('.')[1] || '';
-  const j = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(p + '='.repeat((4 - p.length % 4) % 4))).getDataAsString());
-  return String(j.user_id || j.sub || '');
+  return JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(p + '='.repeat((4 - p.length % 4) % 4))).getDataAsString());
 }
 
 // Cuenta los correos de hoy.
-function hayCupo() {
-  const p = PropertiesService.getScriptProperties(), hoy = new Date().toISOString().slice(0, 10), [dia, n] = (p.getProperty('CUPO') || '').split('|');
+function hayCupo(cual = 'CUPO', tope = MAX_DIA) {
+  const p = PropertiesService.getScriptProperties(), hoy = new Date().toISOString().slice(0, 10), [dia, n] = (p.getProperty(cual) || '').split('|');
   const van = dia === hoy ? +n || 0 : 0;
-  if (van >= MAX_DIA) return false;
-  p.setProperty('CUPO', hoy + '|' + (van + 1)); return true;
+  if (van >= tope) return false;
+  p.setProperty(cual, hoy + '|' + (van + 1)); return true;
 }
 
 // Solo letras, números y espacios: así el nombre no puede traer un enlace.
