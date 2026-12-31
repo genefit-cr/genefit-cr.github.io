@@ -96,8 +96,17 @@ function mensaje(n, t, ahora) {
 }
 
 function correoDe(para, m) {
-  return { to: para, name: 'Genefit', subject: m.t,
-    body: m.b + '\n\n«' + m.f + '»\n\nVer tu rutina: https://genefit-cr.github.io' };
+  return firmado({ to: para, subject: m.t,
+    body: m.b + '\n\n«' + m.f + '»\n\nVer tu rutina: https://genefit-cr.github.io' });
+}
+
+// Lo que ve el cliente como remitente. Propiedad CONTACTO = correo de la coach, a donde llega si alguien responde
+// (no va escrito aquí porque el código es público).
+function firmado(o) {
+  const c = PropertiesService.getScriptProperties().getProperty('CONTACTO');
+  o.name = 'Génesis · Genefit';
+  if (c) o.replyTo = c;
+  return o;
 }
 
 function entregar(r, m) {

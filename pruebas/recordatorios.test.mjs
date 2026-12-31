@@ -38,6 +38,7 @@ pon('nadie', 'Nadie', { 0: '11:00' }); horario('coach', { cid: 'nadie' }); asser
 // Dos horas antes, una sola vez, con nombre y hora
 assert.deepEqual(corre(cr(0, 15, 45)), [0, 0], 'todavía no'); assert.deepEqual(corre(cr(0, 16)), [1, 0], 'dos horas antes'); assert.deepEqual(corre(cr(0, 16, 15)), [0, 0], 'sin repetir');
 assert.equal(correos[0].to, 'laura@genefit.test'); assert.equal(correos[0].subject, '¡Hola, Laura! Hoy entrenas a las 6:00 p. m.'); assert.match(correos[0].body, /Hoy tienes entrenamiento a las 6:00 p\. m\. con Gene\.\n./);
+assert.equal(correos[0].name, 'Génesis · Genefit'); assert.equal('replyTo' in correos[0], false); props.set('CONTACTO', 'gene@genefit.test'); assert.equal(ctx.correoDe('a@b.test', ctx.mensaje('A', { h: '18:00' }, cr(0, 16))).replyTo, 'gene@genefit.test', 'las respuestas van a la coach');
 // Cierra con una frase profunda, que cambia de un día a otro y no repite el mismo día de la semana siguiente
 assert.match(correos[0].body, /\n\n«.{60,}»\n\nVer tu rutina: /); assert.doesNotMatch(correos[0].body, /Te llega porque/);
 const fr = i => ctx.mensaje('A', { h: '18:00' }, cr(i, 16)).f; assert.equal(new Set(Array.from({ length: 15 }, (_, i) => fr(i))).size, 15); assert.notEqual(fr(0), fr(7));

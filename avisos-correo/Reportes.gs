@@ -72,7 +72,7 @@ function reporteDe(r, x) {
     fila('padding:24px 0 0;color:#8C939E;font-size:13px;line-height:1.5', 'Para no recibir este reporte, entra a Genefit, toca tu inicial arriba a la derecha y apágalo.') + '</table></td></tr></table></body></html>';
   const body = '¡Hola, ' + r.n + '! Cumpliste otro mes en Genefit: ' + x.n + ' entreno' + num + (mas ? ', ' + mas : '') + '.\n\n' + x.logros.join('\n') + '\n\nTu evaluación completa va en el PDF adjunto, con tu avance y sugerencias para el próximo mes.\n\nGene, tu entrenadora\n\nAbrir Genefit: https://genefit-cr.github.io\n\nPara no recibir este reporte, entra a Genefit, toca tu inicial arriba a la derecha y apágalo.';
   const bytes = PDFMES.crear(Object.assign({ nom: r.n, s: r.s }, x)).map(b => b > 127 ? b - 256 : b);
-  return { to: r.e, name: 'Genefit', subject: r.n + ', tu evaluación del mes: ' + x.n + ' entreno' + num, body: body, htmlBody: html, attachments: [Utilities.newBlob(bytes, 'application/pdf', 'Evaluación mensual de ' + r.n + '.pdf')] };
+  return firmado({ to: r.e, subject: r.n + ', tu evaluación del mes: ' + x.n + ' entreno' + num, body: body, htmlBody: html, attachments: [Utilities.newBlob(bytes, 'application/pdf', 'Evaluación mensual de ' + r.n + '.pdf')] });
 }
 
 // Manda una evaluación de muestra, con datos inventados, a DESTINOS. Desde el editor: Ejecutar → probarReporte.

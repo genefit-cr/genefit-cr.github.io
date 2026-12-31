@@ -17,6 +17,7 @@ const ctx = vm.createContext({ console: { warn(x) { throw new Error(x); }, log()
 for (const f of ['Codigo.gs', 'Recordatorios.gs', 'Reportes.gs', 'ReportePDF.gs']) vm.runInContext(readFileSync(new URL('../avisos-correo/' + f, import.meta.url), 'utf8'), ctx);
 const manda = (uid, x, firma = 'buena') => assert.equal(ctx.doPost({ postData: { contents: JSON.stringify({ tipo: 'mes', sesion: 'x.' + Buffer.from(JSON.stringify({ user_id: uid, email: uid + '@genefit.test' })).toString('base64url') + '.' + firma, ...x }) } }), 'ok');
 const cr = (dia, h) => Date.UTC(2027, 0, dia, h + 6), corre = t => { ahora = t; const n = correos.length; ctx.recordar(); return correos.length - n; };
+props.set('CONTACTO', 'gene@genefit.test'); { const o = ctx.reporteDe({ n: 'A', s: 'f', e: 'a@b.test' }, vm.runInContext('EJEMPLO_MES', ctx)); assert.equal(o.name, 'Génesis · Genefit'); assert.equal(o.replyTo, 'gene@genefit.test'); assert.equal(o.attachments.length, 1); }
 const mes = (a, b, x = {}) => ({ a, b, n: 12, min: 540, kg: 30000, pr: 3, sem: 4, pn: 9, sube: [['Press de banca', 40, 45]], med: ['10 entrenos'], ev: [['Constancia', 'Entrenaste 4 de las 4 semanas.']], cierre: 'Vamos por más.', meta: null, ...x });
 for (const u of ['laura', 'ana', 'nada', 'apagada']) DOCS['clientes/' + u] = { alias: { stringValue: u[0].toUpperCase() + u.slice(1) + ' Mora' }, sexo: { stringValue: 'f' } };
 ahora = cr(3, 12); const A = cr(5, 0) - 31 * D, B = cr(5, 0);
