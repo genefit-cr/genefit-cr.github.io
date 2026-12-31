@@ -779,7 +779,7 @@ async function salir(){if(S.ses&&!confirmSalir){confirmSalir=true;return toast('
   await soltarAvisos();
   try{await S.auth.signOut()}catch(e){}
   try{await S.db.terminate();await S.db.clearPersistence()}catch(e){console.warn(e)}
-  ['hierro2-sesion','gf-visto','gf-modo','gf-soycliente','gf-tema','gf-huella','gf-rec','gf-rec-no','gf-rec-off','gf-mes'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+  ['hierro2-sesion','gf-visto','gf-modo','gf-soycliente','gf-tema','gf-huella','gf-rec','gf-rec-no','gf-mes'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
   try{Object.keys(localStorage).filter(k=>k.startsWith('gf-pagos-')).forEach(k=>localStorage.removeItem(k))}catch(e){} // copia de nombres y montos
   try{sessionStorage.removeItem('gf-desbloq')}catch(e){}
   borrarBorrador();location.reload()}
@@ -968,8 +968,8 @@ function verPolitica(){abrirHoja(`<div class="row between"><h2>Tu privacidad</h2
   <p>Genefit es la app de entrenamiento de ${ENTRENA.corto}, tu coach. Ella es la responsable de tus datos.</p>
   <p><b>Qué se guarda:</b> tu cuenta (correo, nombre, sexo), tu ficha (edad, experiencia, salud, lesiones y tu meta), tus entrenos y récords, medidas y fotos si las registras, sesiones y comprobantes de pago, el chat con tu coach y la calificación que le des.</p>
   <p><b>Para qué:</b> solo para entrenarte y llevar tu cuenta. No se venden ni se comparten con otras empresas, ni se usan para publicidad.</p>
-  <p><b>Recordatorios:</b> si entrenas por sesiones, te avisamos en tu teléfono o a tu correo antes de cada entreno. Los apagas cuando quieras al tocar tu inicial, arriba a la derecha.</p>
-  <p><b>Reporte del mes:</b> cada mes, contado desde tu pago, te llega a tu correo una evaluación de tus entrenos, sin tu peso ni tus medidas. Se apaga en el mismo lugar.</p>
+  <p><b>Recordatorios:</b> si entrenas por sesiones, te avisamos a tu correo antes de cada entreno mientras tengas sesiones vigentes. Si das permiso, también en tu teléfono.</p>
+  <p><b>Reporte del mes:</b> cada mes, contado desde tu pago, te llega a tu correo una evaluación de tus entrenos, sin tu peso ni tus medidas. Lo apagas cuando quieras al tocar tu inicial, arriba a la derecha.</p>
   <p><b>Quién los ve:</b> tú y ${ENTRENA.corto}. Otros clientes no ven nada tuyo, salvo tu nombre y tu marca si te unes a un reto. La calificación que le des a tu coach solo cuenta para el promedio, que sí ven todos. Tus medidas y fotos privadas las ves solo tú.</p>
   <p><b>Dónde:</b> en Firebase, el servicio de bases de datos de Google, en servidores de Estados Unidos, con conexión cifrada y reglas que deciden quién ve cada dato.</p>
   <p><b>Tus derechos (Ley 8968):</b> puedes pedir ver, corregir o borrar tus datos, o retirar tu autorización, escribiéndole a ${ENTRENA.corto}. No tiene costo. Si sientes que no se respetaron, puedes acudir a la PRODHAB.</p>
@@ -1884,9 +1884,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ================= Recordatorio de entreno ================= */
 /* La app le cuenta al programa de avisos (avisos-correo/Recordatorios.gs) que cambió el horario de alguien; él manda el aviso a su hora,
-   con Genefit cerrada: al teléfono si la persona lo activó, y si no, por correo.
+   con Genefit cerrada: siempre por correo y, si la persona dio permiso, también a su teléfono. El cliente no lo puede apagar (así lo pidió Hacziel).
    LLAVE_AVISOS es la llave pública que da prepararLlave() en ese programa. Vacía = solo correo. */
-const LLAVE_AVISOS='';
+const LLAVE_AVISOS='BLOKyPkREDzJcq7_iyPbt39imcYtYfFOwziWx9o1ptwlT1KsIsPPa58LDq_xYKSgbGIjcNLYCQ1jitqYu0G59k4';
 const horaHoy=()=>S.esOwner||planLibre(S.acceso)&&!sesDe(S.perfil,S.acceso).pagas?'':horaDe(S.acceso,hoyDow());
 const conHoras=a=>!!a?.dias?.some(d=>horaDe(a,d));
 const hastaRec=(c,a)=>a?.eliminado||a?.bloqueado||!(sesDe(c,a).pagas>0)?0:Math.max(...Object.values(a.sesAprob||{}).filter(v=>+v?.c>0).map(v=>v.v||4e12),a.sesCompradas?4e12:0);
@@ -1897,27 +1897,26 @@ async function mandarHorario(x){const sesion=await S.auth.currentUser.getIdToken
 let recYa=false;async function mandarHorarios(){if(recYa||S.saliendo||navigator.onLine===false||!S.auth?.currentUser)return;recYa=true;
   try{if(S.modo==='coach'&&S.esOwner){const k='gf-rec-c',V=ls.get(k,{});
       for(const a of S.accesos||[]){const c=S.clientes.find(x=>x.id===a.id)||{id:a.id};if(a.id===S.me||!conHoras(a)&&!V[a.id])continue;const f=firmaRec(c,a);if(V[a.id]!==f){await mandarHorario({cid:a.id,hasta:hastaRec(c,a)});V[a.id]=f;ls.set(k,V)}}}
-    else if(S.modo==='cliente'&&!S.esOwner&&S.perfil&&S.acceso!==undefined){const a=S.acceso||{},ant=ls.get('gf-rec',null);const n=(S.perfil.alias||'').trim().split(/\s+/)[0]||'atleta',off=ls.get('gf-rec-off',false);
+    else if(S.modo==='cliente'&&!S.esOwner&&S.perfil&&S.acceso!==undefined){const a=S.acceso||{},ant=ls.get('gf-rec',null);const n=(S.perfil.alias||'').trim().split(/\s+/)[0]||'atleta';
       try{await(await caches.open('gf-datos')).put('./recordatorio.json',new Response(JSON.stringify({n,horas:Object.fromEntries(a.dias?.map(d=>[d,horaDe(a,d)])||[])})))}catch(e){}
-      const sub=off||!conHoras(a)?null:await suscribir(),f=firmaRec(S.perfil,a)+off+(sub||'');
+      const sub=!conHoras(a)?null:await suscribir(),f=firmaRec(S.perfil,a)+(sub||'');
       // Una vez por semana se repite, por si algún envío se perdió.
-      if(ant?.f!==f||Date.now()-ant.t>7*DIA){await mandarHorario({hasta:hastaRec(S.perfil,a),off,...(sub?{sub}:{}),...(ant?.sub&&ant.sub!==sub?{quita:ant.sub}:{})});ls.set('gf-rec',{f,t:Date.now(),sub})}}
+      if(ant?.f!==f||Date.now()-ant.t>7*DIA){await mandarHorario({hasta:hastaRec(S.perfil,a),...(sub?{sub}:{}),...(ant?.sub&&ant.sub!==sub?{quita:ant.sub}:{})});ls.set('gf-rec',{f,t:Date.now(),sub})}}
   }catch(e){console.warn('horario',e)}finally{recYa=false}}
 /* Con el permiso dado, este teléfono queda anotado para recibir avisos. */
 async function suscribir(){if(!puedePush()||Notification.permission!=='granted')return null;
   try{const r=await navigator.serviceWorker.getRegistration();if(!r)return null;const k=Uint8Array.from(atob(LLAVE_AVISOS.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
     let s=await r.pushManager.getSubscription();if(s&&s.options?.applicationServerKey&&String(new Uint8Array(s.options.applicationServerKey))!==String(k)){await s.unsubscribe();s=null}
     return (s||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k})).endpoint}catch(e){console.warn('push',e);return null}}
-async function activarRecordatorio(){try{const p=await Notification.requestPermission();if(p==='granted'){ls.set('gf-rec-off',false);toast('Listo: te avisamos en este teléfono');await mandarHorarios()}else toast('Sin permiso, te avisamos por correo')}catch(e){}render()}
-async function cambiarRecordatorio(on){ls.set('gf-rec-off',!on);abrirCuenta();toast(on?'Recordatorios encendidos':'Recordatorios apagados');await mandarHorarios();render()}
-// Al salir, este teléfono deja de recibir los avisos de la cuenta. Si el programa no se entera, el aviso le llega por correo.
+async function activarRecordatorio(){try{const p=await Notification.requestPermission();if(p==='granted'){toast('Listo: te avisamos en este teléfono');await mandarHorarios()}else toast('Sin permiso, te avisamos por correo')}catch(e){}render()}
+// Al salir, este teléfono deja de recibir los avisos de la cuenta. El correo le sigue llegando.
 async function soltarAvisos(){clearTimeout(recT);try{await caches.delete('gf-datos')}catch(e){}
   try{const s=await(await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();if(s)await Promise.race([s.unsubscribe(),new Promise(r=>setTimeout(r,1500))])}catch(e){}}
-function tarjetaRecordatorio(){if(S.esOwner||!conHoras(S.acceso)||!hastaRec(S.perfil,S.acceso)||ls.get('gf-rec-off',false)||ls.get('gf-rec-no',false)||!LLAVE_AVISOS)return'';
+function tarjetaRecordatorio(){if(S.esOwner||!conHoras(S.acceso)||!hastaRec(S.perfil,S.acceso)||ls.get('gf-rec-no',false)||!LLAVE_AVISOS)return'';
   const instalar=esIOS&&!instalada();if(!instalar&&(!puedePush()||Notification.permission!=='default'))return'';
-  return `<section class="card"><div class="row" style="align-items:flex-start"><span class="camp">${IC.camp}</span><div class="grow"><b style="font-size:17px">Recordatorio en este teléfono</b><div class="small">${instalar?'Para recibir el aviso en tu iPhone, agrega Genefit a tu pantalla de inicio: toca <b>Compartir</b> y luego <b>«Agregar a pantalla de inicio»</b>. Mientras tanto te llega por correo.':'Te avisamos por correo antes de cada sesión. Si prefieres, te llega como aviso a este teléfono, aunque tengas Genefit cerrada.'}</div></div><button class="iconbtn" onclick="ls.set('gf-rec-no',true);render()" aria-label="No mostrar más">${IC.x}</button></div>${instalar?'':`<button class="btn primary block" onclick="activarRecordatorio()">Recibirlo en este teléfono</button>`}</section>`}
-function filaRecordatorio(){if(!conHoras(S.acceso))return'';const off=ls.get('gf-rec-off',false),tel=puedePush()&&Notification.permission==='granted';
-  return `<div class="row between" style="padding:4px 2px 8px"><div class="grow"><b>Recordatorios de entreno</b><div class="small">${off?'Apagados':tel?'Te llegan a este teléfono':'Te llegan por correo'}</div></div><button class="switch" role="switch" aria-checked="${!off}" aria-label="Recordatorios de entreno" onclick="cambiarRecordatorio(${off})"><i></i></button></div>${!off&&!tel&&puedePush()&&Notification.permission==='default'?`<button class="btn ghost block" onclick="activarRecordatorio()">Recibirlos en este teléfono</button>`:''}`}
+  return `<section class="card"><div class="row" style="align-items:flex-start"><span class="camp">${IC.camp}</span><div class="grow"><b style="font-size:17px">Recordatorio en este teléfono</b><div class="small">${instalar?'Para recibir el aviso en tu iPhone, agrega Genefit a tu pantalla de inicio: toca <b>Compartir</b> y luego <b>«Agregar a pantalla de inicio»</b>. El correo te llega siempre.':'Te avisamos por correo antes de cada sesión. También te puede llegar como aviso a este teléfono, aunque tengas Genefit cerrada.'}</div></div><button class="iconbtn" onclick="ls.set('gf-rec-no',true);render()" aria-label="No mostrar más">${IC.x}</button></div>${instalar?'':`<button class="btn primary block" onclick="activarRecordatorio()">Recibirlo también aquí</button>`}</section>`}
+function filaRecordatorio(){if(!conHoras(S.acceso))return'';const tel=puedePush()&&Notification.permission==='granted';
+  return `<div class="row between" style="padding:4px 2px 8px"><div class="grow"><b>Recordatorios de entreno</b><div class="small">${tel?'Te llegan por correo y a este teléfono':'Te llegan por correo'} antes de cada sesión</div></div></div>${!tel&&puedePush()&&Notification.permission==='default'?`<button class="btn ghost block" onclick="activarRecordatorio()">Recibirlos también en este teléfono</button>`:''}`}
 
 /* ================= Reporte del mes ================= */
 /* El mes de cada cliente se cuenta desde el día en que Génesis confirmó su pago. Se calcula de los entrenos: no se guarda.

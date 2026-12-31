@@ -44,17 +44,17 @@ assert.deepEqual(corre(cr(1, 19, 45)), [0, 0]); assert.deepEqual(corre(cr(1, 20)
 pon('laura', 'Laura Mora', { 4: '13:00' }); horario('coach', { cid: 'laura' }); assert.equal(R('laura').e, 'laura@genefit.test', 'la coach no borra el correo');
 assert.deepEqual(corre(cr(4, 11)), [1, 0]); assert.match(correos[2].subject, /a la 1:00 p\. m\./); pon('laura', 'Laura Mora', { 4: '15:00' }); horario('coach', { cid: 'laura' }); assert.deepEqual(corre(cr(4, 13)), [1, 0]);
 assert.deepEqual(corre(cr(11, 15)), [0, 0], 'a la hora de empezar ya no');
-// Apagado, vencido o suspendido
-horario('laura', { off: true }); assert.deepEqual(corre(cr(11, 14)), [0, 0], 'apagado'); horario('coach', { cid: 'laura' }); assert.equal(R('laura').off, true, 'la coach no lo enciende');
+// No se puede apagar; vencido o suspendido no sale
+horario('laura', { off: true }); assert.equal(R('laura').off, undefined, 'no se apaga'); assert.ok(ctx.toca(R('laura'), cr(11, 14)));
 horario('laura', { hasta: cr(11, 12) }); assert.deepEqual(corre(cr(11, 14)), [0, 0], 'paquete vencido');
 pon('laura', 'Laura Mora', { 4: '15:00' }, { bloqueado: { booleanValue: true } }); horario('laura'); assert.deepEqual(corre(cr(11, 14)), [0, 0], 'suspendido');
 pon('laura', 'Laura Mora', { 4: '15:00' });
 
-// Al teléfono: firma válida, sin correo doble; si el teléfono ya no existe, correo
+// Al teléfono: firma válida, y el correo siempre, aunque el teléfono ya no exista
 ctx.prepararLlave(); const pub = props.get('LLAVE_PUB'), priv = props.get('LLAVE'); ctx.prepararLlave(); assert.equal(props.get('LLAVE'), priv, 'la llave no se cambia sola');
 const sub = 'https://fcm.googleapis.com/fcm/send/abc123:XYZ_0987654321'; horario('laura', { sub: 'https://malo.com/robar/datos/123456' }); assert.deepEqual(R('laura').subs, [], 'solo servicios conocidos');
 horario('laura', { sub }); horario('laura', { sub }); assert.deepEqual(R('laura').subs, [sub]);
-assert.deepEqual(corre(cr(11, 14)), [0, 1]); const [u, h] = push[0]; assert.equal(u, sub); assert.equal(h.TTL, '7200');
+assert.deepEqual(corre(cr(11, 14)), [1, 1]); const [u, h] = push[0]; assert.equal(u, sub); assert.equal(h.TTL, '7200');
 const [, t, k] = h.Authorization.match(/^vapid t=(.+), k=(.+)$/); assert.equal(k, pub); const raw = Buffer.from(pub, 'base64url'); assert.equal(raw.length, 65);
 const key = createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: raw.subarray(1, 33).toString('base64url'), y: raw.subarray(33).toString('base64url') }, format: 'jwk' }), [a, c, f] = t.split('.');
 assert.ok(verify('sha256', Buffer.from(a + '.' + c), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(f, 'base64url')), 'firma ES256'); const j = JSON.parse(Buffer.from(c, 'base64url')); assert.equal(j.aud, 'https://fcm.googleapis.com'); assert.ok(j.exp > ahora / 1000 && j.exp <= ahora / 1000 + 86400);
