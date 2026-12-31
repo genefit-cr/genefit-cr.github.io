@@ -25,4 +25,9 @@ assert.equal(ctx.limpio('Ana www.malo.com/x <b>'), 'Ana www malo com x b', 'el n
 for (let i = 0; i < 90; i++) manda('ingreso', sesion('muchos' + i));
 assert.ok(enviados.length <= 60, 'tope diario'); const antes = enviados.length;
 props.set('CUPO', '2020-01-01|60'); manda('ingreso', sesion('otrodia')); assert.equal(enviados.length, antes + 1, 'al otro día vuelve a avisar');
+// Dos destinatarios: a los dos les llega, el tope baja a la mitad (Gmail cuenta a cada persona) y la prueba va solo al primero
+props.set('DESTINOS', 'uno@genefit.test, dos@genefit.test'); props.delete('CUPO'); let n = enviados.length;
+for (let i = 0; i < 40; i++) manda('ingreso', sesion('par' + i));
+assert.equal(enviados.length - n, 30); assert.equal(enviados.at(-1).to, 'uno@genefit.test,dos@genefit.test');
+ctx.enviar('Prueba', ctx.destinos()[0]); assert.equal(enviados.at(-1).to, 'uno@genefit.test');
 console.log('correo: TODO BIEN');
