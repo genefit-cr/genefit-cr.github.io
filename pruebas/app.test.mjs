@@ -54,9 +54,9 @@ try {
   // 2. Cliente
   const K = await nueva('cliente');
   await crearCuenta(K, 'Ana Pérez', 'ana@genefit.test', 'Mujer');
-  // Sin plan no se entrena: Génesis la autoriza y ella llena su ficha
+  // Al crear la cuenta llena su ficha; sin plan no se entrena, así que Génesis la autoriza
   await ver(C, '1 cliente nuevo');
-  await ver(K, 'Elige tu plan');
+  await ver(K, 'Cuéntale a Génesis');
   await C.waitForFunction(() => S.clientes.some(c => c.alias === 'Ana Pérez'));
   await C.evaluate(() => autorizar(S.clientes.find(c => c.alias === 'Ana Pérez').id, true));
   await K.fill('#f-edad', '30');

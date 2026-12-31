@@ -31,10 +31,10 @@ try {
   const C = await nueva('coach'); await cuenta(C, 'Génesis', 'coach@genefit.test'); await C.getByText('Soy el coach').click(); await ver(C, 'Mis clientes');
   await C.evaluate(() => cargarEjemplos());
   const K = await nueva('laura'); await cuenta(K, 'Laura', 'laura@genefit.test');
-  await boton(K, 'Comprar sesiones').click(); await boton(K, '1').click(); await ver(K, 'Las que no uses a tiempo se vencen'); await K.fill('#cp-c', '2'); await K.locator('#cp-c').blur(); await foto(K, '1-comprar');
-  await boton(K, 'Comprar 2 sesiones').click();
   await K.fill('#f-edad', '34'); for (const [f, v] of [['tiempo', '1 a 3 años'], ['nivel', 'Intermedio'], ['exp', 'Pesas o gimnasio'], ['pat', 'Ninguna'], ['les', 'Ninguna']]) await K.locator(`[data-f="${f}"][data-v="${v}"]`).click();
-  await K.check('#f-acepto'); await K.click('#f-btn'); await ver(K, 'Cancelar esta compra');
+  await K.check('#f-acepto'); await K.click('#f-btn');
+  await boton(K, 'Comprar sesiones').click(); await boton(K, '1').click(); await ver(K, 'Las que no uses a tiempo se vencen'); await K.fill('#cp-c', '2'); await K.locator('#cp-c').blur(); await foto(K, '1-comprar');
+  await boton(K, 'Comprar 2 sesiones').click(); await ver(K, 'Cancelar esta compra');
   // Al aceptar el pago corre 1 mes
   await C.waitForFunction(() => { const c = S.clientes.find(x => x.alias === 'Laura'); if (!c || !sesCli(c).pend) return false; window.L = c.id; return true; });
   await C.evaluate(() => { const [p] = S.plantillas; const { id, orden, ...d } = p; return S.db.doc(`clientes/${L}/asignadas/a1`).set({ ...d, fecha: Date.now() }); });
@@ -71,7 +71,7 @@ try {
   await ver(K, 'Tus rutinas'); await ver(K, 'Comprar para empezar'); await K.waitForTimeout(3000); await K.evaluate(() => scrollTo(0, 0)); await foto(K, '13-rutina-cerrada');
   igual('Botones de empezar', await K.getByRole('button', { name: 'Empezar', exact: true }).count(), 0);
   for (const a of [['asig', 'a1'], ['libre']]) { await K.evaluate(a => iniciar(...a), a); igual('Empieza sin pagar: ' + a[0], await K.evaluate(() => !!S.ses), false); }
-  for (const [t, x] of [['progreso', 'Progreso'], ['coach', 'Mensajes']]) { await K.evaluate(t => irA(t), t); await ver(K, x); igual('Abierto sin pagar: ' + t, await K.evaluate(() => abiertoVencido()), true); }
+  for (const [t, x] of [['progreso', 'Progreso'], ['coach', 'Mensajes']]) { await K.evaluate(t => irA(t), t); await ver(K, x); igual('Abierto sin pagar: ' + t, await K.evaluate(() => abiertoSinPagar()), true); }
   // Sesión de cortesía: abre la rutina, no cuenta como ingreso y se puede quitar
   await K.evaluate(() => irA('hoy')); await C.evaluate(() => abrirCliente(L)); await boton(C, 'Dar 1 sesión de cortesía').waitFor(); await C.waitForTimeout(3000); await C.evaluate(() => [...document.querySelectorAll('#view button')].find(b => b.textContent.startsWith('Dar 1')).scrollIntoView({ block: 'center' })); await foto(C, '14-cortesia');
   await boton(C, 'Dar 1 sesión de cortesía').click(); await boton(C, 'Toca otra vez para regalarle 1 sesión').click(); await ver(C, 'Sesión de cortesía lista');
