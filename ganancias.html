@@ -100,9 +100,14 @@ function seguimiento(m,I){const ref=Math.min(Date.now(),finMes(m)),P=new Map();
     return{...p,e}}).sort((a,b)=>a.e.o-b.e.o||a.quien.localeCompare(b.quien,'es'))}
 
 /* ---------- Pantallas ---------- */
-function pintar(){const v={carga:()=>'<p class="small">Cargando…</p>',entrar:vEntrar,ajeno:vAjeno,error:vError,listo:vTabla}[S.estado]();$('#app').innerHTML=v}
-function programar(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#app').contains(a)){S.pend=true;return}pintar()}
-document.addEventListener('focusout',()=>setTimeout(()=>{if(S.pend&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&![...document.querySelectorAll('form .in')].some(i=>i.value&&i.value!==i.defaultValue)){S.pend=false;pintar()}},250));
+function pintar(){const v={carga:()=>'<p class="small">Cargando…</p>',entrar:vEntrar,ajeno:vAjeno,error:vError,listo:vTabla}[S.estado]();
+  // Si estaba abierto «Anotar un depósito» o «Anotar un gasto», sigue abierto.
+  const ab=[...document.querySelectorAll('details[open]>form')].map(f=>f.dataset.f);$('#app').innerHTML=v;
+  ab.forEach(k=>{const d=document.querySelector(`form[data-f="${k}"]`)?.closest('details');if(d)d.open=true})}
+// Hay un depósito o un gasto a medio escribir: no se vuelve a dibujar hasta guardarlo o borrarlo.
+const aMedias=()=>[...document.querySelectorAll('details form .in')].some(i=>i.value&&i.value!==i.defaultValue);
+function programar(){if(aMedias()){S.pend=true;return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#app').contains(a)){S.pend=true;return}pintar()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(S.pend&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!aMedias()){S.pend=false;pintar()}},250));
 function vEntrar(){return `<h1>Ganancias de Genefit</h1><p class="small">Página privada. Entrá con la cuenta que administra Genefit.</p>
   <form class="card" data-f="entrar"><label>Correo<input class="in" name="correo" type="email" autocomplete="email" required></label>
   <label>Clave<input class="in" name="clave" type="password" autocomplete="current-password" required></label>
@@ -149,7 +154,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
     catch(x){aviso(x?.code==='auth/network-request-failed'?'No hay conexión.':'Correo o clave incorrectos.');b.disabled=false}return}
   const k=f.dataset.f,x={k,t:leerDia(d.fecha),monto:Math.round(+d.monto),nota:(d.nota||'').trim()};if(k==='ingreso')x.quien=d.quien.trim();
   if(k==='ingreso'?!x.quien:!x.nota){aviso('Falta completar un dato');b.disabled=false;return}
-  if(await guardar(()=>mio('x'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)).set(x),k==='gasto'?'Gasto guardado':'Depósito guardado')){f.reset();S.mes=mesDe(x.t);document.activeElement?.blur();pintar()}else b.disabled=false});
+  if(await guardar(()=>mio('x'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)).set(x),k==='gasto'?'Gasto guardado':'Depósito guardado')){f.reset();f.closest('details').open=false;S.mes=mesDe(x.t);document.activeElement?.blur();pintar()}else b.disabled=false});
 
 /* ---------- Arranque ---------- */
 function init(){
