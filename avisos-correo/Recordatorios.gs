@@ -95,8 +95,17 @@ function mensaje(n, t, ahora) {
 }
 
 function correoDe(para, m) {
-  return { to: para, name: 'Genefit', subject: m.t,
-    body: m.b + '\n\n«' + m.f + '»\n\nVer tu rutina: https://genefit-cr.github.io' };
+  return firmado({ to: para, subject: m.t,
+    body: m.b + '\n\n«' + m.f + '»\n\nVer tu rutina: https://genefit-cr.github.io' });
+}
+
+// Lo que ve el cliente como remitente. Propiedad CONTACTO = correo de la coach, a donde llega si alguien responde
+// (no va escrito aquí porque el código es público).
+function firmado(o) {
+  const c = PropertiesService.getScriptProperties().getProperty('CONTACTO');
+  o.name = 'Génesis · Genefit';
+  if (c) o.replyTo = c;
+  return o;
 }
 
 function entregar(r, m) {
@@ -159,5 +168,5 @@ const web = b => Utilities.base64EncodeWebSafe(b.map(x => x > 127 ? x - 256 : x)
 // Manda un recordatorio de muestra a DESTINOS, con el mismo texto que recibe un cliente. Desde el editor: Ejecutar → probarRecordatorio.
 function probarRecordatorio() {
   const m = mensaje('Hacziel', { h: '18:00' }, Date.now());
-  MailApp.sendEmail(correoDe(PropertiesService.getScriptProperties().getProperty('DESTINOS'), m));
+  MailApp.sendEmail(correoDe(destinos()[0], m));
 }

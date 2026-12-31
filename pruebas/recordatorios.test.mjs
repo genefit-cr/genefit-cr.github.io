@@ -17,7 +17,7 @@ const ctx = vm.createContext({ console: { warn(x) { if (/Error/.test(x)) throw n
   UrlFetchApp: { fetch: (u, o) => { if (o.method === 'post') { push.push([u, o.headers]); return resp(codigo); }
     const [col, id] = u.split('/').slice(-2), [uid, firma] = [JSON.parse(Buffer.from(o.headers.Authorization.split('.')[1], 'base64url')).user_id, o.headers.Authorization.split('.')[2]];
     return firma === 'buena' && (uid === id || uid === 'coach') && DOCS[col + '/' + id] ? resp(200, { fields: DOCS[col + '/' + id] }) : resp(403); } } });
-for (const f of ['Codigo.gs', 'Recordatorios.gs']) vm.runInContext(readFileSync(new URL('../avisos-correo/' + f, import.meta.url), 'utf8'), ctx);
+for (const f of ["Codigo.gs", "Recordatorios.gs"]) vm.runInContext(readFileSync(new URL('../avisos-correo/' + f, import.meta.url), 'utf8'), ctx);
 const sesion = (uid, firma = 'buena') => 'x.' + Buffer.from(JSON.stringify({ user_id: uid, email: uid + '@genefit.test' })).toString('base64url') + '.' + firma;
 const horario = (uid, x = {}, firma) => assert.equal(ctx.doPost({ postData: { contents: JSON.stringify({ tipo: 'horario', sesion: sesion(uid, firma), hasta: 4e12, ...x }) } }), 'ok');
 const pon = (id, alias, horas, x = {}) => { DOCS['clientes/' + id] = { alias: { stringValue: alias } }; DOCS['acceso/' + id] = { dias: { arrayValue: { values: Object.keys(horas).map(d => ({ integerValue: d })) } }, horas: { mapValue: { fields: Object.fromEntries(Object.entries(horas).map(([d, h]) => [d, { stringValue: h }])) } }, ...x }; };
@@ -38,6 +38,7 @@ pon('nadie', 'Nadie', { 0: '11:00' }); horario('coach', { cid: 'nadie' }); asser
 // Dos horas antes, una sola vez, con nombre y hora
 assert.deepEqual(corre(cr(0, 15, 45)), [0, 0], 'todavía no'); assert.deepEqual(corre(cr(0, 16)), [1, 0], 'dos horas antes'); assert.deepEqual(corre(cr(0, 16, 15)), [0, 0], 'sin repetir');
 assert.equal(correos[0].to, 'laura@genefit.test'); assert.equal(correos[0].subject, '¡Hola, Laura! Hoy entrenas a las 6:00 p. m.'); assert.match(correos[0].body, /Hoy tienes entrenamiento a las 6:00 p\. m\. con Gene\.\n./);
+assert.equal(correos[0].name, 'Génesis · Genefit'); assert.equal('replyTo' in correos[0], false); props.set('CONTACTO', 'gene@genefit.test'); assert.equal(ctx.correoDe('a@b.test', ctx.mensaje('A', { h: '18:00' }, cr(0, 16))).replyTo, 'gene@genefit.test', 'las respuestas van a la coach');
 // Cierra con una frase profunda, que cambia de un día a otro y no repite el mismo día de la semana siguiente
 assert.match(correos[0].body, /\n\n«.{60,}»\n\nVer tu rutina: /); assert.doesNotMatch(correos[0].body, /Te llega porque/);
 const fr = i => ctx.mensaje('A', { h: '18:00' }, cr(i, 16)).f; assert.equal(new Set(Array.from({ length: 15 }, (_, i) => fr(i))).size, 15); assert.notEqual(fr(0), fr(7));

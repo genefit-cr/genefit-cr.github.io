@@ -13,7 +13,7 @@ const AVISOS = {
   compra: ['hizo una compra. Confirma el pago en Genefit', 5 * 60],
 };
 
-const MAX_DIA = 60;
+const MAX_DIA = 60; // Gmail cuenta a cada persona: con dos en DESTINOS son 30 avisos
 
 function doPost(e) {
   try { const d = JSON.parse(e.postData.contents); if (d.tipo === 'horario') programar(d); else avisar(d); } catch (err) { console.warn(String(err)); }
@@ -33,7 +33,7 @@ function avisar(d) {
   candado.waitLock(10000);
   try {
     if (cache.get(d.tipo + uid)) return;
-    if (!hayCupo()) return;
+    if (!hayCupo('CUPO', Math.floor(MAX_DIA / destinos().length))) return;
     enviar(nombre + ' ' + aviso[0]);
     cache.put(d.tipo + uid, '1', aviso[1]);
     if (d.tipo === 'registro') cache.put('ingreso' + uid, '1', AVISOS.ingreso[1]); // recién registrado: un solo aviso
@@ -47,7 +47,7 @@ function datosDe(sesion) {
 }
 
 // Cuenta los correos de hoy.
-function hayCupo(cual = 'CUPO', tope = MAX_DIA) {
+function hayCupo(cual, tope) {
   const p = PropertiesService.getScriptProperties(), hoy = new Date().toISOString().slice(0, 10), [dia, n] = (p.getProperty(cual) || '').split('|');
   const van = dia === hoy ? +n || 0 : 0;
   if (van >= tope) return false;
@@ -57,10 +57,13 @@ function hayCupo(cual = 'CUPO', tope = MAX_DIA) {
 // Solo letras, números y espacios: así el nombre no puede traer un enlace.
 function limpio(n) { return String(n || '').replace(/[^\p{L}\p{N}'’ -]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Un cliente'; }
 
-function enviar(texto) {
-  MailApp.sendEmail({ to: PropertiesService.getScriptProperties().getProperty('DESTINOS'), name: 'Genefit', subject: texto,
+// Quienes reciben los avisos. Las pruebas del editor van solo al primero.
+function destinos() { return PropertiesService.getScriptProperties().getProperty('DESTINOS').split(',').map(c => c.trim()).filter(Boolean); }
+
+function enviar(texto, para = destinos().join(',')) {
+  MailApp.sendEmail({ to: para, name: 'Genefit', subject: texto,
     body: texto + '.\n\nAbrir Genefit: https://genefit-cr.github.io' });
 }
 
 // Para dar permiso y probar desde el editor: Ejecutar → probar.
-function probar() { UrlFetchApp.fetch(BASE, { muteHttpExceptions: true }); enviar('Prueba: Ana ingresó a Genefit'); }
+function probar() { UrlFetchApp.fetch(BASE, { muteHttpExceptions: true }); enviar('Prueba: Ana ingresó a Genefit', destinos()[0]); }
