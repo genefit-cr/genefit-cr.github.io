@@ -169,5 +169,5 @@ const web = b => Utilities.base64EncodeWebSafe(b.map(x => x > 127 ? x - 256 : x)
 // Manda un recordatorio de muestra a DESTINOS, con el mismo texto que recibe un cliente. Desde el editor: Ejecutar → probarRecordatorio.
 function probarRecordatorio() {
   const m = mensaje('Hacziel', { h: '18:00' }, Date.now());
-  MailApp.sendEmail(correoDe(PropertiesService.getScriptProperties().getProperty('DESTINOS'), m));
+  MailApp.sendEmail(correoDe(destinos()[0], m));
 }

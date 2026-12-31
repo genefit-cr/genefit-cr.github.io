@@ -75,9 +75,9 @@ function reporteDe(r, x) {
   return firmado({ to: r.e, subject: r.n + ', tu evaluación del mes: ' + x.n + ' entreno' + num, body: body, htmlBody: html, attachments: [Utilities.newBlob(bytes, 'application/pdf', 'Evaluación mensual de ' + r.n + '.pdf')] });
 }
 
-// Manda una evaluación de muestra, con datos inventados, a DESTINOS. Desde el editor: Ejecutar → probarReporte.
+// Manda una evaluación de muestra, con datos inventados, al primero de DESTINOS. Desde el editor: Ejecutar → probarReporte.
 function probarReporte() {
-  MailApp.sendEmail(reporteDe({ n: 'Hacziel', s: 'm', e: PropertiesService.getScriptProperties().getProperty('DESTINOS') }, EJEMPLO_MES));
+  MailApp.sendEmail(reporteDe({ n: 'Hacziel', s: 'm', e: destinos()[0] }, EJEMPLO_MES));
 }
 const EJEMPLO_MES = {rango:'1 de diciembre al 31 de diciembre de 2026',mes:3,prueba:true,n:14,min:640,kg:48250,pr:6,pn:11,pmin:495,pkg:39800,sem:4,semanas:[[3,9800],[4,13100],[3,11200],[4,14150]],
 logros:['Entrenaste 3 veces más que el mes anterior.','No fallaste ni una semana.','Moviste 48 250 kg: como levantar unos 40 carros.','Subiste de 50 a 60 kg en Sentadilla con barra.'],
