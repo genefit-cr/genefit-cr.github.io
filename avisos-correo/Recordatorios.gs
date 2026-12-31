@@ -11,6 +11,23 @@ const MAX_RECORDATORIOS = 35; // correos al día; con los 60 de Codigo.gs no se 
 const MAX_ANOTADOS = 1500; // las propiedades del programa tienen tope de tamaño
 const FRASES = ['Cada sesión suma. ¡Vamos con todo!', 'Llegar ya es ganar la mitad.', 'Hoy das un paso más hacia tu meta.', 'Tu esfuerzo de hoy se nota mañana.',
   'Tienes más fuerza de la que crees.', 'Un día a la vez, un kilo a la vez.', 'Tu yo de mañana te lo va a agradecer.'];
+// Cierre del correo: una distinta cada día. Son 15 para que no caiga siempre la misma en el mismo día de la semana.
+const PROFUNDAS = [
+  'No entrenas solo para cambiar tu cuerpo. Entrenas para demostrarte que cumples lo que te prometes.',
+  'La fuerza que buscas no aparece el día que todo es fácil. Nace el día que no tenías ganas y aun así llegaste.',
+  'Tu cuerpo va a guardar cada esfuerzo que nadie vio. Nada de lo que haces por ti se pierde.',
+  'Hay una versión de ti que está esperando que no te rindas. Cada entreno te acerca a conocerla.',
+  'No compitas con nadie. La única persona a la que tienes que superar es la que ayer pensó en dejarlo.',
+  'Lo que hoy te pesa, mañana te sostiene. Así se construye la fuerza, y así se construye la vida.',
+  'Una hora para ti no es egoísmo. Es cuidar a la persona que cuida de todo lo demás.',
+  'La motivación te trae un día. La disciplina te trae de vuelta cuando la motivación se fue, y ahí es donde cambias.',
+  'No mires todo lo que falta. Mira de dónde vienes: ya hiciste cosas que antes te parecían imposibles.',
+  'El cansancio se va en unas horas. El orgullo de no haberte fallado se queda contigo.',
+  'Los grandes cambios casi nunca se sienten grandes. Se sienten como un día normal en el que decidiste ir.',
+  'Trata a tu cuerpo como el hogar donde vas a vivir toda la vida. Cada entreno es una forma de agradecerle.',
+  'Puedes ir lento, puedes tener días malos, puedes volver a empezar. Mientras sigas, vas ganando.',
+  'Levantar peso también es soltar peso: deja en el gimnasio lo que te preocupa y sal con el alma más ligera.',
+  'Un día vas a mirar atrás y vas a entender que el momento en que todo cambió fue uno como este.'];
 // Solo los servicios de avisos de los navegadores: el servidor no visita ninguna otra dirección.
 const PUSH = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[\w-]+\.push\.apple\.com|[\w.-]+\.notify\.windows\.com)\/[\w\-./:=%?&~]{10,900}$/;
 
@@ -73,12 +90,13 @@ function toca(r, ahora) {
 function horaTxt(h) { const H = +h.slice(0, 2), x = H % 12 || 12; return (x === 1 ? 'a la ' : 'a las ') + x + ':' + h.slice(3) + (H < 12 ? ' a. m.' : ' p. m.'); }
 function mensaje(n, t, ahora) {
   return { t: '¡Hola, ' + n + '! ' + (t.man ? 'Mañana' : 'Hoy') + ' entrenas ' + horaTxt(t.h),
-    b: '¡Hola, ' + n + '!\n\n' + (t.man ? 'Mañana' : 'Hoy') + ' tienes entrenamiento ' + horaTxt(t.h) + ' con Gene.\n' + (t.man ? 'Descansa bien y deja lista tu ropa.' : FRASES[Math.floor((ahora + CR) / 864e5) % FRASES.length]) };
+    b: '¡Hola, ' + n + '!\n\n' + (t.man ? 'Mañana' : 'Hoy') + ' tienes entrenamiento ' + horaTxt(t.h) + ' con Gene.\n' + (t.man ? 'Descansa bien y deja lista tu ropa.' : FRASES[Math.floor((ahora + CR) / 864e5) % FRASES.length]),
+    f: PROFUNDAS[Math.floor((ahora + CR) / 864e5) % PROFUNDAS.length] };
 }
 
 function correoDe(para, m) {
   return { to: para, name: 'Genefit', subject: m.t,
-    body: m.b + '\n\nVer tu rutina: https://genefit-cr.github.io\n\nTe llega porque tienes sesiones programadas con Génesis.' };
+    body: m.b + '\n\n«' + m.f + '»\n\nVer tu rutina: https://genefit-cr.github.io' };
 }
 
 function entregar(r, m) {
