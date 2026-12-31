@@ -43,6 +43,11 @@ try {
   // Gasto y margen
   await C.getByText('Anotar un gasto').click(); await C.fill('form[data-f=gasto] [name=nota]', 'Alquiler'); await C.fill('form[data-f=gasto] [name=monto]', '32000'); await C.getByRole('button', { name: 'Guardar gasto' }).click();
   await espera(async () => num(await tile(C, 'Ganancia')), 96000); assert.equal(await tile(C, 'Margen'), '75 %');
+  // Si llega un dato con el formulario abierto, no se cierra ni se borra lo escrito
+  const cuadro = () => C.evaluate(() => { const f = document.querySelector('form[data-f=ingreso]'); return [f.closest('details').open, f.quien.value]; });
+  await C.getByText('Anotar un depósito a mano').click(); await C.evaluate(() => programar()); assert.deepEqual(await cuadro(), [true, '']);
+  await C.fill('[name=quien]', 'Luis'); await C.evaluate(() => { document.activeElement.blur(); programar(); }); await C.waitForTimeout(400); assert.deepEqual(await cuadro(), [true, 'Luis']);
+  await C.fill('[name=quien]', ''); await C.getByText('Anotar un depósito a mano').click();
   // Depósito a mano, no contar y seguimiento
   await C.getByText('Anotar un depósito a mano').click(); await C.fill('[name=quien]', 'Luis'); await C.fill('form[data-f=ingreso] [name=monto]', '10000'); await C.getByRole('button', { name: 'Guardar depósito' }).click();
   await espera(async () => num(await tile(C, 'Depositado')), 138000);
